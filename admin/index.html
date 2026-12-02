@@ -1816,7 +1816,7 @@ function reportData(refs, aliases, from, to) {
 // Vertical bars, one per month, stacked when there are two series. Every value
 // is printed, as on the sheet: these are counts people quote, not trends.
 function rpColumns(rows, series) {
-  // 40px a month fits eleven months in half the width, where the two sit side by side.
+  // Scales to its card (a year of 40px months overflowed half the width); below 75% it scrolls instead.
   const slot = 40, H = 270, top = 22, bottom = 26, W = Math.max(rows.length * slot, 240);
   const max = Math.max(1, ...rows.map(r => series.reduce((s, x) => s + r[x.key], 0)));
   const scale = (H - top - bottom) / max, bw = 28;
@@ -1839,7 +1839,7 @@ function rpColumns(rows, series) {
     out += `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="var(--text2)" font-weight="600">${total}</text>`;
     out += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--text3)">${esc(rpMonthLabel(r.month))}</text></g>`;
   });
-  return `<div class="rp-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">${out}</svg></div>`;
+  return `<div class="rp-scroll"><svg width="100%" viewBox="0 0 ${W} ${H}" style="display:block;min-width:${Math.round(W * 0.75)}px" role="img">${out}</svg></div>`;
 }
 
 // Horizontal bars, longest first; the value reads "41.8% (780)" as on the sheet.
