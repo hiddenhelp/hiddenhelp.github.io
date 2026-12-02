@@ -1351,6 +1351,9 @@ async function loadReferrals() {
   }
 
   if (error) { console.error(error); return; }
+  // Signed out without onAuthStateChange firing (Safari background tab, 2 Dec 2026): requests go
+  // out with the bare publishable key, RLS answers [] and every view silently shows nothing.
+  if (!data.length && !(await db.auth.getSession()).data.session) { showLogin(); return; }
   allReferrals = data;
   if (currentView === 'planner') renderPlanner();   // a correction made from the planner
   if (selectedRef) {
