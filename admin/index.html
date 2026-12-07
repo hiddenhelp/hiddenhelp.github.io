@@ -917,6 +917,11 @@ a { color: inherit; text-decoration: none; }
 .plan-load-bar span { display: block; height: 100%; background: var(--green); }
 .plan-load.over .plan-load-bar span { background: var(--red); }
 .plan-load.over { color: var(--red); font-weight: 500; }
+.plan-load.two .plan-load-bar span { background: var(--amber); }
+.plan-load.two { color: var(--amber); font-weight: 500; }
+.plan-load.two .plan-load-bar, .plan-load.over .plan-load-bar { position: relative; }
+.plan-load.two .plan-load-bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--panel); }
+.plan-second { color: var(--amber); }
 .plan-stops { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .plan-stop-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
 .plan-stops .tag { white-space: nowrap; }
@@ -2599,6 +2604,14 @@ function bestRoute(stops, m, delta = {}, cap = Infinity, late = new Set()) {
   if (start <= cap) walk(stops, [], 0, start, start);
   return best || { ...bestRoute(stops, m, delta, Infinity, late), over: true };
 }
+// Two vans travel together, so drivers can help each other unload
+// (Richard, 7 Dec 2026): the trip is one route with twice the room. An order
+// that fits one van wins even if a two-van order is shorter. vans is 1 or 2;
+// over means not even two vans will take it.
+function vanRoute(stops, m, delta, late) {
+  const one = bestRoute(stops, m, delta, VAN_CAPACITY, late);
+  return one.over ? { ...bestRoute(stops, m, delta, 2 * VAN_CAPACITY, late), vans: 2 } : { ...one, vans: 1 };
+}
 const separateMiles = (stops, m) => stops.reduce((t, s) => t + m[0][s] + m[s][0], 0);
 
 function planVan(stops = planStops()) {
@@ -2730,19 +2743,22 @@ function renderPlanner() {
   const vanStops = van.map(s => planIdx(s.key));
   const delta = Object.fromEntries(stops.map(s => [planIdx(s.key), s.kind === 'd' ? -s.pts : s.pts]));
   const late = new Set(stops.filter(s => s.kind === 'p').map(s => planIdx(s.key)));
-  const route = bestRoute(vanStops, m, delta, VAN_CAPACITY, late);
+  const route = vanRoute(vanStops, m, delta, late);
   const peak = van.length ? route.peak : 0;
   const approx = planMatrix.approx ? ' (approx.)' : '';
-  const pct = Math.min(100, Math.round(100 * peak / VAN_CAPACITY));
+  const pct = Math.min(100, Math.round(100 * peak / (route.vans * VAN_CAPACITY)));
+  // Both drivers have to be free in the same slot.
+  const drivers = Math.max(planDrivers.am.length, planDrivers.pm.length);
   const unbooked = van.filter(s => planAdded.has(s.key)).length;
 
   document.getElementById('plan-van').innerHTML = `
     <div class="plan-panel">
       <div class="plan-panel-head">Van for ${fmtDay(planDay)}</div>
       <div class="plan-drivers">Drivers free: AM ${esc(planDrivers.am.join(', ') || 'none recorded')} · PM ${esc(planDrivers.pm.join(', ') || 'none recorded')}</div>
-      <div class="plan-load ${peak > VAN_CAPACITY ? 'over' : ''}">
+      <div class="plan-load ${route.over ? 'over' : route.vans === 2 ? 'two' : ''}">
         <div class="plan-load-bar"><span style="width:${pct}%"></span></div>
-        ${peak > VAN_CAPACITY ? `<div>${van.some(isBigOrder) ? 'Too much for one van, but it includes a big order: check what was gathered' : 'Too much for one van'}</div>` : ''}
+        ${route.over ? `<div>${van.some(isBigOrder) ? 'Too much for two vans, but it includes a big order: check what was gathered' : 'Too much for two vans'}</div>`
+          : route.vans === 2 ? `<div>Two vans needed${drivers < 2 ? `, but ${drivers ? 'only one driver is' : 'no drivers are'} free` : ''}</div>` : ''}
       </div>
       ${van.length ? `
         <ol class="plan-stops">${route.order.map(i => { const s = van.find(x => planIdx(x.key) === i); return `
@@ -2770,16 +2786,18 @@ function renderPlanner() {
   // wishlist is what was asked for, and a whole-house wishlist rarely goes in
   // full (Richard, 17 Oct 2026). Only the admin knows what was gathered, so
   // into an EMPTY van it is never greyed out. Once the van has something in
-  // it, it greys out like anything else that would overfill it at its fullest,
+  // it, it greys out like anything else that would overfill BOTH vans at their fullest,
   // in the best order it could go in. Every row stays clickable either way.
   const waiting = stops.filter(s => !van.includes(s));
   const count = k => waiting.filter(s => k === 'all' || s.kind === k).length;
   const kindPill = (k, label) => `<button class="pill${planKind === k ? ' active' : ''}" onclick="setPlanKind('${k}')">${label} (${count(k)})</button>`;
   const rows = waiting.filter(s => (planKind === 'all' || s.kind === planKind) && planHit(s)).map(s => {
-    const withIt = bestRoute([...vanStops, planIdx(s.key)], m, delta, VAN_CAPACITY, late);
+    const withIt = vanRoute([...vanStops, planIdx(s.key)], m, delta, late);
     const big = isBigOrder(s);
-    return { s, extra: withIt.miles - route.miles, big, fits: (big && !van.length) || !withIt.over };
-  }).sort((a, b) => (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (a.extra - b.extra));
+    const fits = (big && !van.length) || !withIt.over;
+    // Only worth saying when it is this stop that brings in the second van.
+    return { s, extra: withIt.miles - route.miles, big, fits, second: fits && route.vans === 1 && withIt.vans === 2 };
+  }).sort((a, b) => (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (a.second - b.second) || (a.extra - b.extra));
 
   document.getElementById('plan-list').innerHTML = `
     <div class="filter-row plan-kinds">${kindPill('all', 'All')}${kindPill('d', 'Deliveries')}${kindPill('p', 'Pickups')}</div>
@@ -2791,14 +2809,14 @@ function renderPlanner() {
         <span class="plan-col-actions"></span>
       </div>
     </div>
-    ${rows.map(({ s, extra, big, fits }) => `
+    ${rows.map(({ s, extra, big, fits, second }) => `
       <div class="plan-row${fits ? '' : ' plan-nofit'}" id="plan-row-${s.key}" onclick="togglePlan('${s.key}')"
         onmouseenter="planHighlight('${s.key}', true)" onmouseleave="planHighlight('${s.key}', false)">
         <div class="plan-row-top">
           <div class="plan-row-who"><b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted" style="white-space:nowrap">${esc(planTown(s))}</span></div>
           <div class="plan-row-nums">
             <span class="plan-col-miles">${van.length ? '+' : ''}${extra.toFixed(1)} mi</span>
-            <span class="plan-col-load ${fits ? '' : 'plan-over'}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${fits ? '' : " · won't fit"}</span></span>
+            <span class="plan-col-load ${fits ? second ? 'plan-second' : '' : 'plan-over'}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${fits ? second ? ' · 2nd van' : '' : " · won't fit"}</span></span>
             <span class="plan-col-actions">${planItemsBtn(s)}${planDateCell(s)}</span>
           </div>
         </div>
