@@ -2758,7 +2758,7 @@ function renderPlanner() {
       <div class="plan-load ${route.over ? 'over' : route.vans === 2 ? 'two' : ''}">
         <div class="plan-load-bar"><span style="width:${pct}%"></span></div>
         ${route.over ? `<div>${van.some(isBigOrder) ? 'Too much for two vans, but it includes a big order: check what was gathered' : 'Too much for two vans'}</div>`
-          : route.vans === 2 ? `<div>Two vans needed${drivers < 2 ? `, but ${drivers ? 'only one driver is' : 'no drivers are'} free` : ''}</div>` : ''}
+          : route.vans === 2 ? `<div>Two vans needed${drivers === 1 ? ', but only one driver is free' : ''}</div>` : ''}
       </div>
       ${van.length ? `
         <ol class="plan-stops">${route.order.map(i => { const s = van.find(x => planIdx(x.key) === i); return `
