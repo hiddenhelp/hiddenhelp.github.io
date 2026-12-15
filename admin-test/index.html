@@ -3004,9 +3004,14 @@ function refNumYear(r) {
   return +new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London', year: 'numeric' });
 }
 // What admin types (1, 0001 or 270001) -> the stored number for this referral.
+// null for a number that cannot be this referral's: on a yearly referral,
+// anything else of 10000 or more (27003, a zero short, or another year's).
 function fullRefNumber(typed, r) {
   const y = refNumYear(r);
-  return y >= YEARLY_FROM && typed < 10000 ? (y % 100) * 10000 + typed : typed;
+  if (y < YEARLY_FROM) return typed;
+  const base = (y % 100) * 10000;
+  if (typed < 10000) return base + typed;
+  return typed > base && typed < base + 10000 ? typed : null;
 }
 
 function crisisNames(r) {
@@ -3904,6 +3909,7 @@ async function saveRefNum(id) {
   const typed = parseInt(input.value, 10);
   if (!typed || typed < 1 || typed > 999999) { alert('Enter a valid referral number'); return; }
   const newNum = fullRefNumber(typed, selectedRef);
+  if (newNum == null) { alert(`${typed} is not a ${refNumYear(selectedRef)} number. Type the short number, e.g. 0012.`); return; }
   if (newNum === selectedRef?.referral_number) { toggleEditRefNum(); return; }
   const clash = allReferrals.find(x => x.referral_number === newNum && x.id !== id);
   if (clash) {
@@ -4443,7 +4449,9 @@ async function assignNumber(id) {
   const input = document.getElementById('triage-num');
   const typed = parseInt(input?.value, 10);
   if (!typed || typed < 1 || typed > 999999) { alert('Enter a valid referral number'); return; }
-  const num = fullRefNumber(typed, allReferrals.find(x => x.id === id));
+  const r = allReferrals.find(x => x.id === id);
+  const num = fullRefNumber(typed, r);
+  if (num == null) { alert(`${typed} is not a ${refNumYear(r)} number. Type the short number, e.g. 0012.`); return; }
   const clash = allReferrals.find(x => x.referral_number === num && x.id !== id);
   if (clash) {
     alert(`Referral number ${fmtRef(num)} is already ${clientName(clash.clients)}. Choose a different number.`);
