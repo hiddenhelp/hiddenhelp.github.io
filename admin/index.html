@@ -4731,10 +4731,10 @@ const WISHLIST_REQUEST_SIGNOFF =
 // "HH Wishlist Form: Ref 1650" (admin, 20 Oct 2026).
 function wishlistRequestEmail(r) {
   const name = [r.clients?.first_name, r.clients?.last_name].filter(Boolean).join(' ');
-  // ponytail: the form link carries the FULL number (270001) because the wishlist
-  // ingest reads it back; the client sees 270001 in the form until the ingest
-  // learns to map 0001. Subject and link text show 0001.
-  const url  = WISHLIST_FORM_URL + r.referral_number;
+  // The form is prefilled with the SHOWN number (0001), ruled 17 Dec 2026, so the
+  // client reads the same number everywhere; the ingest works out the year
+  // (wlWishlistRefNumber_ in wishlist_ingest.gs).
+  const url  = WISHLIST_FORM_URL + fmtRef(r.referral_number);
   const html = t => esc(t).replace(/\n/g, '<br>');
   return {
     to: wishlistRequestAddresses(r)[0] || '',
