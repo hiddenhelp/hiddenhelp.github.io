@@ -1873,7 +1873,9 @@ function renderReports() {
   rpSpell = d.spellings;
   const opts = sel => rpMonths('2026-01', now).map(k =>
     `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(rpMonthLabel(k))}</option>`).join('');
-  const people = d.household.reduce((s, h) => s + h.adults + h.children, 0);
+  const adults = d.household.reduce((s, h) => s + h.adults, 0);
+  const children = d.household.reduce((s, h) => s + h.children, 0);
+  const people = adults + children;
   const names = [...new Set(d.spellings.map(s => s.name))];
 
   document.getElementById('reports-view').innerHTML = `
@@ -1888,7 +1890,7 @@ function renderReports() {
         <div class="rp-legend">&nbsp;</div>
         ${rpColumns(d.completed, [{ key: 'n', label: 'Completed', color: 'var(--rp-a)' }])}</div>
       <div class="card"><div class="card-title">Adults and children in referrals</div>
-        <div class="rp-sub">${people} people, by the month the referral came in</div>
+        <div class="rp-sub">${people} people, ${adults} adults and ${children} children, by the month the referral came in</div>
         <div class="rp-legend"><span><i style="background:var(--rp-a)"></i>Adults</span><span><i style="background:var(--rp-b)"></i>Children</span></div>
         ${rpColumns(d.household, [{ key: 'adults', label: 'Adults', color: 'var(--rp-a)' }, { key: 'children', label: 'Children', color: 'var(--rp-b)' }])}</div>
       </div>
