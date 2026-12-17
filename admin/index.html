@@ -2424,7 +2424,7 @@ function planEditDate(key) {
   const el = document.getElementById('plan-date-' + key);
   if (el) { el.focus(); try { el.showPicker(); } catch (e) { /* not supported: the focused box is enough */ } }
 }
-const planRef = s => s.kind === 'd' ? '#' + s.r.referral_number : 'P' + s.p.code;
+const planRef = s => s.kind === 'd' ? '#' + fmtRef(s.r.referral_number) : 'P' + s.p.code;
 const planRefLink = s => `${s.kind === 'p' ? '<span class="tag tag-pickup">Pickup</span> ' : ''}<button class="dup-link" onclick="event.stopPropagation(); openFromPlanner('${s.key}')" title="Open the ${s.kind === 'd' ? 'referral' : 'pickup'}">${planRef(s)}</button>`;
 const planItemsBtn = s => `<button class="plan-items-btn${planOpen.has(s.key) ? ' active' : ''}" onclick="event.stopPropagation(); togglePlanItems('${s.key}')">${ICONS.list}<span>Items</span></button>`;
 // Signed: what the stop does to the van.
@@ -3003,7 +3003,36 @@ function deriveStatus(r) {
 // The list uses '# —' instead — same width as a number, so unnumbered rows do
 // not shove the tags onto a second line. The word survives in the detail header.
 function refNumLabel(r) {
-  return r.referral_number == null ? 'Unnumbered' : '#' + r.referral_number;
+  if (r.referral_number == null) return 'Unnumbered';
+  const y = refYearOf(r.referral_number);
+  return '#' + fmtRef(r.referral_number) + (y ? ` (${y})` : '');
+}
+
+// Yearly numbering from 2027 (ruled 26 Nov 2026). Stored: YY*10000 + counter,
+// 270001. Shown to people: the counter, 0001. Older numbers (822–~1900) are
+// below 100000 and show as they are. Machines (the bot, column B, URLs that
+// the bot reads) get the full number.
+const YEARLY_FROM = 2027;
+function fmtRef(n) {
+  if (n == null) return '';
+  return n >= 100000 ? String(n % 10000).padStart(4, '0') : String(n);
+}
+function refYearOf(n) { return n >= 100000 ? 2000 + Math.floor(n / 10000) : null; }
+// The year a referral is numbered in: when it was received, London time.
+function refNumYear(r) {
+  const at = r.received_at || r.created_at;
+  return +new Date(at).toLocaleString('en-GB', { timeZone: 'Europe/London', year: 'numeric' });
+}
+// What admin types (1, 0001 or 270001) -> the stored number for this referral.
+// null for a number that cannot be this referral's: on a yearly referral,
+// anything else of 10000 or more (27003, a zero short, or another year's).
+// Before 2027 the old 1–99999 limit stands, so a typo like 185000 is refused.
+function fullRefNumber(typed, r) {
+  const y = refNumYear(r);
+  if (y < YEARLY_FROM) return typed <= 99999 ? typed : null;
+  const base = (y % 100) * 10000;
+  if (typed < 10000) return base + typed;
+  return typed > base && typed < base + 10000 ? typed : null;
 }
 
 function crisisNames(r) {
@@ -3089,6 +3118,7 @@ function filterReferrals() {
     // searching bypasses the filters so a search always finds the referral
     if (q) return [
       r.referral_number == null ? '' : String(r.referral_number),
+      fmtRef(r.referral_number),
       r.clients?.first_name, r.clients?.last_name,
       r.referrers?.name, r.referrers?.organisation,
       r.clients?.postcode,
@@ -3571,7 +3601,7 @@ function renderDetail(r) {
 
   const refNumDisplay = editingRefNum
     ? `<span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle">
-        <input id="ref-num-input" type="number" min="1" max="99999" value="${r.referral_number ?? ''}"
+        <input id="ref-num-input" type="number" min="1" value="${fmtRef(r.referral_number)}"
                style="width:72px;font-size:18px;padding:2px 6px;border:1px solid var(--accent);border-radius:var(--radius-sm);background:var(--bg);color:var(--text1)">
         <button class="btn-save-edit" onclick="saveRefNum(${r.id})" style="padding:3px 10px">✓</button>
         <button class="btn-cancel-edit" onclick="toggleEditRefNum()" style="padding:3px 8px">✕</button>
@@ -3702,7 +3732,7 @@ function renderDetail(r) {
         <div class="triage-warn">${ICONS.warn}<span><b>Client No.</b> is currently allocated on Form Responses 1. A number assigned here will be overwritten by the sheet value if the two disagree.</span></div>
         <div class="triage-row">
           <label for="triage-num">Client No.</label>
-          <input id="triage-num" class="triage-num" type="number" min="1" max="99999" value="${nextFreeNumber()}">
+          <input id="triage-num" class="triage-num" type="number" min="1" value="${fmtRef(nextFreeNumber(r))}">
           <button class="btn btn-primary" onclick="assignNumber(${r.id})">Assign number</button>
           <span class="triage-or">or</span>
           <button class="btn" onclick="toggleDuplicateSearch()">Mark as duplicate</button>
@@ -3897,18 +3927,20 @@ function toggleEditRefNum() {
 async function saveRefNum(id) {
   const input = document.getElementById('ref-num-input');
   if (!input) return;
-  const newNum = parseInt(input.value, 10);
-  if (!newNum || newNum < 1 || newNum > 99999) { alert('Enter a valid referral number (1–99999)'); return; }
+  const typed = parseInt(input.value, 10);
+  if (!typed || typed < 1 || typed > 999999) { alert('Enter a valid referral number'); return; }
+  const newNum = fullRefNumber(typed, selectedRef);
+  if (newNum == null) { alert(`${typed} is not a ${refNumYear(selectedRef)} number. Type the short number, e.g. 0012.`); return; }
   if (newNum === selectedRef?.referral_number) { toggleEditRefNum(); return; }
   const clash = allReferrals.find(x => x.referral_number === newNum && x.id !== id);
   if (clash) {
     const clashName = clientName(clash.clients);
-    alert(`Referral number ${newNum} is already assigned to ${clashName}. Choose a different number.`);
+    alert(`Referral number ${fmtRef(newNum)} is already assigned to ${clashName}. Choose a different number.`);
     return;
   }
   if (!confirm(selectedRef?.referral_number == null
-        ? `Assign referral number ${newNum}?\n\nNormally you would type it into "Client No." on Form Responses 1 and let it copy across — do that instead unless this referral has no row there.`
-        : `Change referral number to ${newNum}?`)) return;
+        ? `Assign referral number ${fmtRef(newNum)}?\n\nNormally you would type it into "Client No." on Form Responses 1 and let it copy across — do that instead unless this referral has no row there.`
+        : `Change referral number to ${fmtRef(newNum)}?`)) return;
   editingRefNum = false;
   await patchReferral(id, { referral_number: newNum });
 }
@@ -4394,11 +4426,17 @@ async function deleteReferral(id) {
 // referral leaves the untriaged list either with a number or with duplicate_of
 // set — which is why both buttons live on the same card.
 
-// Highest allocated + 1, never a gap. Ruled 14 Sep 2026: a number withdrawn in
-// error stays withdrawn. Gaps are harmless; two referrals sharing a number is
-// not, and re-offering is exactly how that happens.
-function nextFreeNumber() {
-  const highest = allReferrals.reduce((n, r) => Math.max(n, r.referral_number || 0), 0);
+// Highest allocated + 1 in the referral's own year, never a gap. Ruled 14 Sep
+// 2026: a number withdrawn in error stays withdrawn. Gaps are harmless; two
+// referrals sharing a number is not, and re-offering is exactly how that
+// happens. The year is when it was RECEIVED, so a December referral numbered in
+// January still takes a 2026 number. Returns the stored (full) number.
+function nextFreeNumber(r) {
+  const y = refNumYear(r);
+  const lo = y >= YEARLY_FROM ? (y % 100) * 10000 : 0;
+  const hi = y >= YEARLY_FROM ? lo + 10000 : 100000;
+  const highest = allReferrals.reduce((n, x) =>
+    x.referral_number > lo && x.referral_number < hi ? Math.max(n, x.referral_number) : n, lo);
   return highest + 1;
 }
 
@@ -4423,18 +4461,21 @@ function duplicateMatches(r) {
   if (!q) return [];
   return allReferrals
     .filter(x => x.id !== r.id && x.referral_number != null && !x.duplicate_of)
-    .filter(x => String(x.referral_number).includes(q)
+    .filter(x => String(x.referral_number).includes(q) || fmtRef(x.referral_number).includes(q)
               || clientName(x.clients).toLowerCase().includes(q))
     .slice(0, 6);
 }
 
 async function assignNumber(id) {
   const input = document.getElementById('triage-num');
-  const num = parseInt(input?.value, 10);
-  if (!num || num < 1 || num > 99999) { alert('Enter a valid referral number (1-99999)'); return; }
+  const typed = parseInt(input?.value, 10);
+  if (!typed || typed < 1 || typed > 999999) { alert('Enter a valid referral number'); return; }
+  const r = allReferrals.find(x => x.id === id);
+  const num = fullRefNumber(typed, r);
+  if (num == null) { alert(`${typed} is not a ${refNumYear(r)} number. Type the short number, e.g. 0012.`); return; }
   const clash = allReferrals.find(x => x.referral_number === num && x.id !== id);
   if (clash) {
-    alert(`Referral number ${num} is already ${clientName(clash.clients)}. Choose a different number.`);
+    alert(`Referral number ${fmtRef(num)} is already ${clientName(clash.clients)}. Choose a different number.`);
     return;
   }
   await patchReferral(id, { referral_number: num });
@@ -4690,13 +4731,16 @@ const WISHLIST_REQUEST_SIGNOFF =
 // "HH Wishlist Form: Ref 1650" (admin, 20 Oct 2026).
 function wishlistRequestEmail(r) {
   const name = [r.clients?.first_name, r.clients?.last_name].filter(Boolean).join(' ');
+  // ponytail: the form link carries the FULL number (270001) because the wishlist
+  // ingest reads it back; the client sees 270001 in the form until the ingest
+  // learns to map 0001. Subject and link text show 0001.
   const url  = WISHLIST_FORM_URL + r.referral_number;
   const html = t => esc(t).replace(/\n/g, '<br>');
   return {
     to: wishlistRequestAddresses(r)[0] || '',
-    subject: `HH Referral - Client: ${name}, Ref: ${r.referral_number}`,
+    subject: `HH Referral - Client: ${name}, Ref: ${fmtRef(r.referral_number)}`,
     body: `${WISHLIST_REQUEST_INTRO}\n\n${url}\n\n${WISHLIST_REQUEST_SIGNOFF}`,
-    htmlBody: `${html(WISHLIST_REQUEST_INTRO)}<br><br><a href="${esc(url)}">HH Wishlist Form: Ref ${esc(r.referral_number)}</a><br><br>${html(WISHLIST_REQUEST_SIGNOFF)}`,
+    htmlBody: `${html(WISHLIST_REQUEST_INTRO)}<br><br><a href="${esc(url)}">HH Wishlist Form: Ref ${esc(fmtRef(r.referral_number))}</a><br><br>${html(WISHLIST_REQUEST_SIGNOFF)}`,
   };
 }
 
@@ -4776,7 +4820,7 @@ async function sendWishlistRequest(chosen) {
   }
   const to = chosen ? [...document.querySelectorAll('.wl-to:checked')].map(c => c.value) : [mail.to];
   if (!to.length) { alert('Tick at least one address.'); return; }
-  if (hasWebApp && !confirm(`Send the wishlist email for #${r.referral_number} to ${to.join(' and ')}?`)) return;
+  if (hasWebApp && !confirm(`Send the wishlist email for #${fmtRef(r.referral_number)} to ${to.join(' and ')}?`)) return;
   const compose = () => window.open('https://mail.google.com/mail/?view=cm&fs=1'
     + `&to=${encodeURIComponent(mail.to)}&su=${encodeURIComponent(mail.subject)}`
     + `&body=${encodeURIComponent(mail.body)}`, '_blank');   // plain text only: no htmlBody here
@@ -4877,7 +4921,7 @@ function buildEmailText(r) {
 
   const lines = [
     isDelivery ? 'Delivery' : 'Collection',
-    `${r.referral_number} — ${name} (${phone})`,
+    `${fmtRef(r.referral_number)} — ${name} (${phone})`,
     address,
   ];
   if (c.client_secondary_contact) lines.push(`Second contact: ${c.client_secondary_contact}`);
@@ -4942,9 +4986,9 @@ async function postWishlistTelegram() {
 async function emailReferralPdf() {
   const r = selectedRef; if (!r) return;
   const btn = document.getElementById('wl-email-btn');
-  const subject = `*** REFERRAL ${r.referral_number} ***`;
+  const subject = `*** REFERRAL ${fmtRef(r.referral_number)} ***`;
   const hasWebApp = typeof DRAFT_EMAIL_WEBAPP_URL !== 'undefined' && DRAFT_EMAIL_WEBAPP_URL;
-  if (hasWebApp && !confirm(`Send the PDF for #${r.referral_number} to ${REFERRAL_EMAIL_RECIPIENT}?`)) return;
+  if (hasWebApp && !confirm(`Send the PDF for #${fmtRef(r.referral_number)} to ${REFERRAL_EMAIL_RECIPIENT}?`)) return;
   btn.disabled = true;
   try {
     let stamp = 'email_drafted_at';
@@ -4978,7 +5022,7 @@ async function emailReferralPdf() {
       const blob     = await fetchPdfBlob(r);
       const blobUrl  = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = blobUrl; a.download = `Referral ${r.referral_number}.pdf`; a.click();
+      a.href = blobUrl; a.download = `Referral ${fmtRef(r.referral_number)}.pdf`; a.click();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
       window.open('https://mail.google.com/mail/?view=cm&fs=1'
         + `&to=${encodeURIComponent(REFERRAL_EMAIL_RECIPIENT)}`
