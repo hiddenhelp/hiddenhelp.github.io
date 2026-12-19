@@ -4935,6 +4935,9 @@ function buildEmailText(r) {
 
 async function postWishlistTelegram() {
   const r = selectedRef; if (!r) return;
+  // A completed referral posts fine but the bot keeps it off the summary list,
+  // silently (#1844, 18 Dec 2026). Only the bot's /uncomplete undoes it there.
+  if (r.completed_at && !confirm(`#${fmtRef(r.referral_number)} was marked completed on ${fmtDate(r.completed_at)}, so it will NOT appear in the referrals summary list.\n\nTo reopen it, send the bot: /uncomplete ${fmtRef(r.referral_number)}\n\nPost anyway?`)) return;
   if (r.telegram_posted_at && !confirm(`Already posted to Telegram ${fmtDateTime(r.telegram_posted_at)}.\n\nPost again?`)) return;
   const btn = document.getElementById('wl-tg-btn');
   btn.disabled = true;
