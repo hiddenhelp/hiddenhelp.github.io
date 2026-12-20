@@ -923,6 +923,19 @@ a { color: inherit; text-decoration: none; }
 .plan-load.two .plan-load-bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--panel); }
 .plan-second { color: var(--amber); }
 .plan-stops { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+/* The van's stops scroll after about four, so the map stays in view. macOS
+   hides scrollbars, so the cue is drawn: a shadow at whichever edge has more
+   (the local/scroll background trick, no JS) and a "more below" line. */
+.plan-stops { position: relative; max-height: 260px; overflow-y: auto; padding-right: 4px;
+  background:
+    linear-gradient(var(--panel) 30%, transparent) center top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--panel) 70%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(0,0,0,.22), transparent) center top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(0,0,0,.22), transparent) center bottom / 100% 10px no-repeat scroll; }
+.plan-more { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 500; color: var(--blue); padding: 0; }
+.plan-more[hidden] { display: none; }
+.plan-panel-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.plan-none { color: var(--amber); font-weight: 500; }
 .plan-stop-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
 .plan-stops .tag { white-space: nowrap; }
 .tag.plan-note { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; box-sizing: border-box; }
@@ -1248,6 +1261,7 @@ const ICONS = {
   warn:    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><line x1="12" y1="9" x2="12" y2="13.5"/><line x1="12" y1="17.5" x2="12.01" y2="17.5"/></svg>',
   send:    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>',
   mail:    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m2.5 7 9.5 6 9.5-6"/></svg>',
+  down:    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   close:   '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   printer: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>',
 };
@@ -2731,6 +2745,19 @@ async function bookPlan() {
   renderPlanner();
 }
 
+const planFree = names => names.length ? esc(names.join(', ')) : '<span class="plan-none">none recorded</span>';
+
+// "N more stops below" under the van's list, counting stops not fully in
+// view; hidden once the list is scrolled to the end or nothing overflows.
+function planMoreCue() {
+  const ol = document.getElementById('plan-stops'), cue = document.getElementById('plan-more');
+  if (!ol || !cue) return;
+  const fold = ol.scrollTop + ol.clientHeight + 2;
+  const n = [...ol.children].filter(li => li.offsetTop + li.offsetHeight > fold).length;
+  cue.hidden = !n;
+  cue.innerHTML = `${ICONS.down}<span>${n} more stop${n === 1 ? '' : 's'} below</span>`;
+}
+
 function renderPlanner() {
   if (currentView !== 'planner' || !planMatrix) return;
   const stops = planStops();
@@ -2749,17 +2776,21 @@ function renderPlanner() {
   const drivers = Math.max(planDrivers.am.length, planDrivers.pm.length);
   const unbooked = van.filter(s => planAdded.has(s.key)).length;
 
+  const keepTop = document.getElementById('plan-stops')?.scrollTop || 0;
   document.getElementById('plan-van').innerHTML = `
     <div class="plan-panel">
-      <div class="plan-panel-head">Van for ${fmtDay(planDay)}</div>
-      <div class="plan-drivers">Drivers free: AM ${esc(planDrivers.am.join(', ') || 'none recorded')} · PM ${esc(planDrivers.pm.join(', ') || 'none recorded')}</div>
+      <div class="plan-panel-top">
+        <div class="plan-panel-head">Van for ${fmtDay(planDay)}</div>
+        ${unbooked ? `<button class="btn-save-edit plan-book" onclick="bookPlan()">${ICONS.check}<span>Book ${unbooked} for ${fmtDay(planDay)}</span></button>` : ''}
+      </div>
+      <div class="plan-drivers">Drivers free: AM ${planFree(planDrivers.am)} · PM ${planFree(planDrivers.pm)}</div>
       <div class="plan-load ${route.over ? 'over' : route.vans === 2 ? 'two' : ''}">
         <div class="plan-load-bar"><span style="width:${pct}%"></span></div>
         ${route.over ? `<div>${van.some(isBigOrder) ? 'Too much for two vans, but it includes a big order: check what was gathered' : 'Too much for two vans'}</div>`
           : route.vans === 2 ? `<div>Two vans needed${drivers === 1 ? ', but only one driver is free' : ''}</div>` : ''}
       </div>
       ${van.length ? `
-        <ol class="plan-stops">${route.order.map(i => { const s = van.find(x => planIdx(x.key) === i); return `
+        <ol class="plan-stops" id="plan-stops" onscroll="planMoreCue()">${route.order.map(i => { const s = van.find(x => planIdx(x.key) === i); return `
           <li><b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted">${esc(planTown(s))}</span>${isBigOrder(s)
             ? ` <span class="plan-big" title="${bigTitle}">Big order</span>` : ''}
             <div class="plan-stop-actions">
@@ -2772,10 +2803,13 @@ function renderPlanner() {
             </div>
             ${planOpen.has(s.key) ? planItemsHtml(s) : ''}</li>`; }).join('')}
         </ol>
+        <button class="plan-more" id="plan-more" hidden onclick="const o = document.getElementById('plan-stops'); o.scrollBy({ top: o.clientHeight - 40, behavior: 'smooth' })"></button>
         <div class="plan-muted">Round trip ${route.miles.toFixed(1)} mi${approx}${van.length > 1 ? `, against ${separateMiles(vanStops, m).toFixed(1)} mi as separate trips` : ''}</div>
-        ${unbooked ? `<button class="btn-save-edit plan-book" onclick="bookPlan()">${ICONS.check}<span>Book ${unbooked} for ${fmtDay(planDay)}</span></button>` : ''}`
+`
       : '<div class="plan-muted">Tap a delivery or pickup in the list or on the map to add it.</div>'}
     </div>`;
+  const ol = document.getElementById('plan-stops');
+  if (ol) { ol.scrollTop = keepTop; planMoreCue(); }
 
   // Everything not in the van, ranked by the road it would add to this van's
   // trip (on its own, that is its out-and-back from base).
