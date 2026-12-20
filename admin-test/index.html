@@ -917,6 +917,11 @@ a { color: inherit; text-decoration: none; }
 .plan-load-bar span { display: block; height: 100%; background: var(--green); }
 .plan-load.over .plan-load-bar span { background: var(--red); }
 .plan-load.over { color: var(--red); font-weight: 500; }
+.plan-load.two .plan-load-bar span { background: var(--amber); }
+.plan-load.two { color: var(--amber); font-weight: 500; }
+.plan-load.two .plan-load-bar, .plan-load.over .plan-load-bar { position: relative; }
+.plan-load.two .plan-load-bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--panel); }
+.plan-second { color: var(--amber); }
 .plan-stops { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .plan-stop-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
 .plan-stops .tag { white-space: nowrap; }
@@ -1015,9 +1020,8 @@ a { color: inherit; text-decoration: none; }
 .vol-subhead { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-top: 6px; }
 .dbs-ok { color: var(--text2); }
 .dbs-off { color: var(--text3); }
-.dbs-warn, .dbs-bad { display: inline-flex; gap: 4px; align-items: center; }
+.dbs-warn { display: inline-flex; gap: 4px; align-items: center; }
 .dbs-warn { color: var(--amber); }
-.dbs-bad { color: var(--red); font-weight: 500; }
 body.mobile .volunteers-view { padding: 14px; }
 body.mobile .vol-edit-grid { grid-template-columns: 1fr; }
 
@@ -1868,7 +1872,9 @@ function renderReports() {
   rpSpell = d.spellings;
   const opts = sel => rpMonths('2026-01', now).map(k =>
     `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(rpMonthLabel(k))}</option>`).join('');
-  const people = d.household.reduce((s, h) => s + h.adults + h.children, 0);
+  const adults = d.household.reduce((s, h) => s + h.adults, 0);
+  const children = d.household.reduce((s, h) => s + h.children, 0);
+  const people = adults + children;
   const names = [...new Set(d.spellings.map(s => s.name))];
 
   document.getElementById('reports-view').innerHTML = `
@@ -1883,7 +1889,7 @@ function renderReports() {
         <div class="rp-legend">&nbsp;</div>
         ${rpColumns(d.completed, [{ key: 'n', label: 'Completed', color: 'var(--rp-a)' }])}</div>
       <div class="card"><div class="card-title">Adults and children in referrals</div>
-        <div class="rp-sub">${people} people, by the month the referral came in</div>
+        <div class="rp-sub">${people} people, ${adults} adults and ${children} children, by the month the referral came in</div>
         <div class="rp-legend"><span><i style="background:var(--rp-a)"></i>Adults</span><span><i style="background:var(--rp-b)"></i>Children</span></div>
         ${rpColumns(d.household, [{ key: 'adults', label: 'Adults', color: 'var(--rp-a)' }, { key: 'children', label: 'Children', color: 'var(--rp-b)' }])}</div>
       </div>
@@ -2066,8 +2072,8 @@ function volEditForm(v) {
           ${dbsOpt('', 'Not recorded')}${dbsOpt('yes', 'Yes')}${dbsOpt('no', 'No')}${dbsOpt('not_required', 'Not required')}
         </select>
       </div>
-      <div class="vol-field" id="vf-dbs-exp-wrap" ${v.can_drive && v.dbs_check === 'yes' ? '' : 'style="display:none"'}>
-        <label>DBS expiry date</label><input class="vol-input" type="date" id="vf-dbs-exp" value="${esc(v.dbs_expiry || '')}">
+      <div class="vol-field" id="vf-dbs-num-wrap" ${v.can_drive && v.dbs_check === 'yes' ? '' : 'style="display:none"'}>
+        <label>DBS number</label><input class="vol-input" type="text" id="vf-dbs-num" maxlength="30" value="${esc(v.dbs_number || '')}">
       </div>
       <div class="vol-subhead">Next of kin</div>
       <div class="vol-field"><label>Name</label><input class="vol-input" id="vf-nok-name" value="${esc(v.nok_name || '')}"></div>
@@ -2081,29 +2087,24 @@ function volEditForm(v) {
   </td>`;
 }
 
-// DBS applies to drivers only, and the expiry only to a "yes". Hidden fields
+// DBS applies to drivers only, and the number only to a "yes". Hidden fields
 // keep their values, so unticking Driver by mistake loses nothing.
 function volDbsShow() {
   const driver = document.getElementById('vf-drive').checked;
   document.getElementById('vf-dbs-wrap').style.display = driver ? '' : 'none';
-  document.getElementById('vf-dbs-exp-wrap').style.display =
+  document.getElementById('vf-dbs-num-wrap').style.display =
     driver && document.getElementById('vf-dbs').value === 'yes' ? '' : 'none';
 }
 
-// The table's DBS cell. Flags an expired check, one due within 60 days, a
-// "No", and a "Yes" with no expiry date. Pure, so test_dashboard.js pins it.
-function dbsStatus(v, today = new Date()) {
+// The table's DBS cell. Flags a "No", and a "Yes" with no DBS number.
+// Pure, so test_dashboard.js pins it.
+function dbsStatus(v) {
   if (!v.can_drive) return { text: '', level: '' };
   if (v.dbs_check === 'not_required') return { text: 'Not required', level: '' };
   if (v.dbs_check === 'no')  return { text: 'No', level: 'warn' };
   if (v.dbs_check !== 'yes') return { text: 'Not recorded', level: 'off' };
-  if (!v.dbs_expiry)         return { text: 'Yes, no expiry date', level: 'warn' };
-  const exp = parseYmd(v.dbs_expiry);
-  const days = Math.round((exp - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-  const when = `${exp.getDate()} ${MONTH_NAMES[exp.getMonth()]} ${exp.getFullYear()}`;
-  if (days < 0)   return { text: `Expired ${when}`, level: 'bad' };
-  if (days <= 60) return { text: `Expires ${when}`, level: 'warn' };
-  return { text: `Yes, to ${when}`, level: '' };
+  if (!v.dbs_number)         return { text: 'Yes, no DBS number', level: 'warn' };
+  return { text: 'Yes', level: '' };
 }
 
 function renderVolunteers() {
@@ -2118,7 +2119,7 @@ function renderVolunteers() {
         <td style="white-space:nowrap">${fmtPhone(v.phone)}${phoneWarn(v.phone)}</td>
         <td>${flag(v.can_drive)}</td>
         <td>${flag(v.can_gather)}</td>
-        <td style="white-space:nowrap">${(st => st.text ? `<span class="dbs-${st.level || 'ok'}">${st.level === 'bad' || st.level === 'warn' ? ICONS.warn : ''}${esc(st.text)}</span>` : '')(dbsStatus(v))}</td>
+        <td style="white-space:nowrap">${(st => st.text ? `<span class="dbs-${st.level || 'ok'}">${st.level === 'warn' ? ICONS.warn : ''}${esc(st.text)}</span>` : '')(dbsStatus(v))}</td>
         <td>${v.telegram_user_id ? `<span class="vol-flag">✓</span> ${esc(v.telegram_username ? '@' + v.telegram_username.replace(/^@/, '') : '')}` : '<span class="vol-flag-off">Not linked</span>'}</td>
         <td style="color:var(--text2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.notes || '')}</td>
       </tr>`).join('');
@@ -2599,6 +2600,14 @@ function bestRoute(stops, m, delta = {}, cap = Infinity, late = new Set()) {
   if (start <= cap) walk(stops, [], 0, start, start);
   return best || { ...bestRoute(stops, m, delta, Infinity, late), over: true };
 }
+// Two vans travel together, so drivers can help each other unload
+// (Richard, 7 Dec 2026): the trip is one route with twice the room. An order
+// that fits one van wins even if a two-van order is shorter. vans is 1 or 2;
+// over means not even two vans will take it.
+function vanRoute(stops, m, delta, late) {
+  const one = bestRoute(stops, m, delta, VAN_CAPACITY, late);
+  return one.over ? { ...bestRoute(stops, m, delta, 2 * VAN_CAPACITY, late), vans: 2 } : { ...one, vans: 1 };
+}
 const separateMiles = (stops, m) => stops.reduce((t, s) => t + m[0][s] + m[s][0], 0);
 
 function planVan(stops = planStops()) {
@@ -2730,19 +2739,22 @@ function renderPlanner() {
   const vanStops = van.map(s => planIdx(s.key));
   const delta = Object.fromEntries(stops.map(s => [planIdx(s.key), s.kind === 'd' ? -s.pts : s.pts]));
   const late = new Set(stops.filter(s => s.kind === 'p').map(s => planIdx(s.key)));
-  const route = bestRoute(vanStops, m, delta, VAN_CAPACITY, late);
+  const route = vanRoute(vanStops, m, delta, late);
   const peak = van.length ? route.peak : 0;
   const approx = planMatrix.approx ? ' (approx.)' : '';
-  const pct = Math.min(100, Math.round(100 * peak / VAN_CAPACITY));
+  const pct = Math.min(100, Math.round(100 * peak / (route.vans * VAN_CAPACITY)));
+  // Both drivers have to be free in the same slot.
+  const drivers = Math.max(planDrivers.am.length, planDrivers.pm.length);
   const unbooked = van.filter(s => planAdded.has(s.key)).length;
 
   document.getElementById('plan-van').innerHTML = `
     <div class="plan-panel">
       <div class="plan-panel-head">Van for ${fmtDay(planDay)}</div>
       <div class="plan-drivers">Drivers free: AM ${esc(planDrivers.am.join(', ') || 'none recorded')} · PM ${esc(planDrivers.pm.join(', ') || 'none recorded')}</div>
-      <div class="plan-load ${peak > VAN_CAPACITY ? 'over' : ''}">
+      <div class="plan-load ${route.over ? 'over' : route.vans === 2 ? 'two' : ''}">
         <div class="plan-load-bar"><span style="width:${pct}%"></span></div>
-        ${peak > VAN_CAPACITY ? `<div>${van.some(isBigOrder) ? 'Too much for one van, but it includes a big order: check what was gathered' : 'Too much for one van'}</div>` : ''}
+        ${route.over ? `<div>${van.some(isBigOrder) ? 'Too much for two vans, but it includes a big order: check what was gathered' : 'Too much for two vans'}</div>`
+          : route.vans === 2 ? `<div>Two vans needed${drivers === 1 ? ', but only one driver is free' : ''}</div>` : ''}
       </div>
       ${van.length ? `
         <ol class="plan-stops">${route.order.map(i => { const s = van.find(x => planIdx(x.key) === i); return `
@@ -2770,16 +2782,18 @@ function renderPlanner() {
   // wishlist is what was asked for, and a whole-house wishlist rarely goes in
   // full (Richard, 17 Oct 2026). Only the admin knows what was gathered, so
   // into an EMPTY van it is never greyed out. Once the van has something in
-  // it, it greys out like anything else that would overfill it at its fullest,
+  // it, it greys out like anything else that would overfill BOTH vans at their fullest,
   // in the best order it could go in. Every row stays clickable either way.
   const waiting = stops.filter(s => !van.includes(s));
   const count = k => waiting.filter(s => k === 'all' || s.kind === k).length;
   const kindPill = (k, label) => `<button class="pill${planKind === k ? ' active' : ''}" onclick="setPlanKind('${k}')">${label} (${count(k)})</button>`;
   const rows = waiting.filter(s => (planKind === 'all' || s.kind === planKind) && planHit(s)).map(s => {
-    const withIt = bestRoute([...vanStops, planIdx(s.key)], m, delta, VAN_CAPACITY, late);
+    const withIt = vanRoute([...vanStops, planIdx(s.key)], m, delta, late);
     const big = isBigOrder(s);
-    return { s, extra: withIt.miles - route.miles, big, fits: (big && !van.length) || !withIt.over };
-  }).sort((a, b) => (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (a.extra - b.extra));
+    const fits = (big && !van.length) || !withIt.over;
+    // Only worth saying when it is this stop that brings in the second van.
+    return { s, extra: withIt.miles - route.miles, big, fits, second: fits && route.vans === 1 && withIt.vans === 2 };
+  }).sort((a, b) => (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (a.second - b.second) || (a.extra - b.extra));
 
   document.getElementById('plan-list').innerHTML = `
     <div class="filter-row plan-kinds">${kindPill('all', 'All')}${kindPill('d', 'Deliveries')}${kindPill('p', 'Pickups')}</div>
@@ -2791,14 +2805,14 @@ function renderPlanner() {
         <span class="plan-col-actions"></span>
       </div>
     </div>
-    ${rows.map(({ s, extra, big, fits }) => `
+    ${rows.map(({ s, extra, big, fits, second }) => `
       <div class="plan-row${fits ? '' : ' plan-nofit'}" id="plan-row-${s.key}" onclick="togglePlan('${s.key}')"
         onmouseenter="planHighlight('${s.key}', true)" onmouseleave="planHighlight('${s.key}', false)">
         <div class="plan-row-top">
           <div class="plan-row-who"><b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted" style="white-space:nowrap">${esc(planTown(s))}</span></div>
           <div class="plan-row-nums">
             <span class="plan-col-miles">${van.length ? '+' : ''}${extra.toFixed(1)} mi</span>
-            <span class="plan-col-load ${fits ? '' : 'plan-over'}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${fits ? '' : " · won't fit"}</span></span>
+            <span class="plan-col-load ${fits ? second ? 'plan-second' : '' : 'plan-over'}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${fits ? second ? ' · 2nd van' : '' : " · won't fit"}</span></span>
             <span class="plan-col-actions">${planItemsBtn(s)}${planDateCell(s)}</span>
           </div>
         </div>
@@ -2917,7 +2931,7 @@ async function saveVolunteerRecord(id) {
     telegram_username: document.getElementById('vf-tguser').value.trim().replace(/^@/, '') || null,
     notes: document.getElementById('vf-notes').value.trim() || null,
     dbs_check:  document.getElementById('vf-dbs').value || null,
-    dbs_expiry: (document.getElementById('vf-dbs').value === 'yes' && document.getElementById('vf-dbs-exp').value) || null,
+    dbs_number: (document.getElementById('vf-dbs').value === 'yes' && document.getElementById('vf-dbs-num').value.trim()) || null,
     nok_name:         document.getElementById('vf-nok-name').value.trim() || null,
     nok_relationship: document.getElementById('vf-nok-rel').value.trim() || null,
     nok_phone:        normalisePhone(document.getElementById('vf-nok-phone').value),
@@ -3006,9 +3020,10 @@ function refNumYear(r) {
 // What admin types (1, 0001 or 270001) -> the stored number for this referral.
 // null for a number that cannot be this referral's: on a yearly referral,
 // anything else of 10000 or more (27003, a zero short, or another year's).
+// Before 2027 the old 1–99999 limit stands, so a typo like 185000 is refused.
 function fullRefNumber(typed, r) {
   const y = refNumYear(r);
-  if (y < YEARLY_FROM) return typed;
+  if (y < YEARLY_FROM) return typed <= 99999 ? typed : null;
   const base = (y % 100) * 10000;
   if (typed < 10000) return base + typed;
   return typed > base && typed < base + 10000 ? typed : null;
@@ -3648,7 +3663,7 @@ function renderDetail(r) {
         ${r.fulfilment_type === 'delivery' ? `
         <div class="card">
           <div class="card-title-row">
-            <div class="card-title">Delivery address${client.drive_miles != null ? ` (${client.drive_miles} miles${client.drive_minutes != null ? ` / ${client.drive_minutes} min from Hidden Help` : ' from Hidden Help, straight-line — actual drive longer'})` : ''}</div>
+            <div class="card-title">Delivery address${client.drive_miles != null ? ` (<span${client.drive_miles > 30 ? ' style="color:var(--red)"' : ''}>${client.drive_miles} miles</span>${client.drive_minutes != null ? ` / ${client.drive_minutes} min from Hidden Help` : ' from Hidden Help, straight-line — actual drive longer'})` : ''}</div>
             ${r.client_id ? `<button class="btn-edit-card${editingSection==='address'?' active':''}" onclick="toggleEdit('address')">${editingSection==='address'?'Cancel':'Edit'}</button>` : ''}
           </div>
           ${editingSection === 'address' ? addressEditorHtml(client, r.client_id) : `
@@ -4710,10 +4725,10 @@ const WISHLIST_REQUEST_SIGNOFF =
 // "HH Wishlist Form: Ref 1650" (admin, 20 Oct 2026).
 function wishlistRequestEmail(r) {
   const name = [r.clients?.first_name, r.clients?.last_name].filter(Boolean).join(' ');
-  // ponytail: the form link carries the FULL number (270001) because the wishlist
-  // ingest reads it back; the client sees 270001 in the form until the ingest
-  // learns to map 0001. Subject and link text show 0001.
-  const url  = WISHLIST_FORM_URL + r.referral_number;
+  // The form is prefilled with the SHOWN number (0001), ruled 17 Dec 2026, so the
+  // client reads the same number everywhere; the ingest works out the year
+  // (wlWishlistRefNumber_ in wishlist_ingest.gs).
+  const url  = WISHLIST_FORM_URL + fmtRef(r.referral_number);
   const html = t => esc(t).replace(/\n/g, '<br>');
   return {
     to: wishlistRequestAddresses(r)[0] || '',
@@ -4914,6 +4929,9 @@ function buildEmailText(r) {
 
 async function postWishlistTelegram() {
   const r = selectedRef; if (!r) return;
+  // A completed referral posts fine but the bot keeps it off the summary list,
+  // silently (#1844, 18 Dec 2026). Only the bot's /uncomplete undoes it there.
+  if (r.completed_at && !confirm(`#${fmtRef(r.referral_number)} was marked completed on ${fmtDate(r.completed_at)}, so it will NOT appear in the referrals summary list.\n\nTo reopen it, send the bot: /uncomplete ${fmtRef(r.referral_number)}\n\nPost anyway?`)) return;
   if (r.telegram_posted_at && !confirm(`Already posted to Telegram ${fmtDateTime(r.telegram_posted_at)}.\n\nPost again?`)) return;
   const btn = document.getElementById('wl-tg-btn');
   btn.disabled = true;
