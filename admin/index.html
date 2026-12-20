@@ -3868,7 +3868,7 @@ function renderDetail(r) {
 
       <div class="card">
         <div class="card-title">Admin notes</div>
-        <textarea id="notes-area" class="notes-area" placeholder="Add a note…">${esc(r.notes || '')}</textarea>
+        <textarea id="notes-area" class="notes-area" placeholder="Add a note…" oninput="notesInput(this, ${r.id})">${esc(r.notes || '')}</textarea>
         <button id="notes-save-btn" class="notes-save" onclick="saveNotes(${r.id})">Save note</button>
       </div>
 
@@ -4752,10 +4752,23 @@ function datedNotes(before, after, now = new Date()) {
     const was = [...old].filter(o => o && t.startsWith(o)).sort((x, y) => y.length - x.length)[0];
     if (was) {
       const [, punct, rest] = t.slice(was.length).match(/^([\s.,;:!?-]*)([\s\S]*)$/);
-      return rest ? `${was}${punct.trim()} (${day}) ${rest}` : t;
+      return rest && !NOTE_DATED.test(rest) ? `${was}${punct.trim()} (${day}) ${rest}` : l;
     }
     return NOTE_DATED.test(t) ? l : `(${day}) ${t}`;
   }).join('\n');
+}
+
+// Dated as it is typed, not only on save (asked 20 Dec 2026): the date goes in at the
+// first character of a new line, and the caret moves on by what was put in before it.
+function notesInput(el, referralId) {
+  const was = el.value, at = el.selectionStart;
+  const now = datedNotes(allReferrals.find(x => x.id === referralId)?.notes, was);
+  if (now === was) return;
+  let i = 0;
+  while (i < was.length && was[i] === now[i]) i++;
+  el.value = now;
+  const pos = i <= at ? at + now.length - was.length : at;
+  el.setSelectionRange(pos, pos);
 }
 
 async function saveNotes(referralId) {
