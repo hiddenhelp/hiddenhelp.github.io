@@ -995,6 +995,8 @@ a { color: inherit; text-decoration: none; }
   width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
   font-size: 13px; background: var(--panel); color: var(--text); outline: none;
 }
+/* Safari draws a select 19px tall against a 30px input; pin both. */
+input.vol-input, select.vol-input { height: 30px; }
 .vol-input:focus, .vol-textarea:focus { border-color: var(--accent); }
 .vol-textarea { resize: vertical; min-height: 52px; }
 .vol-checks { display: flex; gap: 18px; align-items: center; grid-column: 1 / -1; }
@@ -2104,7 +2106,7 @@ function dbsStatus(v) {
   if (v.dbs_check === 'no')  return { text: 'No', level: 'warn' };
   if (v.dbs_check !== 'yes') return { text: 'Not recorded', level: 'off' };
   if (!v.dbs_number)         return { text: 'Yes, no DBS number', level: 'warn' };
-  return { text: 'Yes', level: '' };
+  return { text: v.dbs_number, level: '' };
 }
 
 function renderVolunteers() {
@@ -2133,7 +2135,7 @@ function renderVolunteers() {
     </div>
     <div class="vol-table-wrap">
       <table class="vol-table">
-        <thead><tr><th>Name</th><th>Phone</th><th>Driver</th><th>Gatherer</th><th>DBS</th><th>Telegram</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Name</th><th>Phone</th><th>Driver</th><th>Gatherer</th><th>DBS Number</th><th>Telegram</th><th>Notes</th></tr></thead>
         <tbody>
           ${editingVolId === 'new' ? `<tr>${volEditForm({})}</tr>` : ''}
           ${rows || `<tr><td colspan="7" style="color:var(--text3);text-align:center;padding:24px">No volunteers</td></tr>`}
