@@ -943,6 +943,7 @@ a { color: inherit; text-decoration: none; }
 /* A van stop's remove is a bare × at the row's right end, the basket/chip convention: a worded
    button wrapped onto its own line beside the tags (20 Dec 2026). The tooltip says Remove or Unbook. */
 .plan-stops li { position: relative; padding-right: 26px; }
+.plan-stop-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plan-x { position: absolute; top: -1px; right: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
   padding: 0; border: none; border-radius: var(--radius-sm); background: none; color: var(--text3); cursor: pointer; }
 .plan-x:hover, .plan-x:focus-visible { color: var(--red); background: var(--bg2); }
@@ -2646,10 +2647,12 @@ function planVan(stops = planStops()) {
 function planFlags(r) {
   const f = [];
   if (r.can_help_lift === false) f.push("Can't help lift");
-  const notes = [r.referrer_notes, r.client_notes, r.wishlist_note].filter(Boolean).join(' ');
-  if (/stair|steps|flight|floor|no lift|narrow|parking/i.test(notes)) f.push('Access notes');
   return f;
 }
+// The note that mentions access, shown as itself: a bare "Access notes" pill said
+// there was one without saying what it was (20 Dec 2026).
+const planAccessNote = r => [r.referrer_notes, r.client_notes, r.wishlist_note]
+  .find(n => /stair|steps|flight|floor|no lift|narrow|parking/i.test(n || '')) || '';
 // A delivery's tags; a pickup's are its notes ("Collection Mon-Thurs 9-5"),
 // without the **bold** markers the post uses.
 function planTags(s) {
@@ -2657,7 +2660,9 @@ function planTags(s) {
     const n = String(s.p.notes || '').replace(/\*\*|__/g, '').trim();
     return n ? `<span class="tag tag-rejected plan-note" title="${esc(n)}">${esc(n)}</span>` : '';
   }
-  return planPromptTags(s.r) + planFlags(s.r).map(f => `<span class="tag tag-rejected">${f}</span>`).join('');
+  const a = planAccessNote(s.r);
+  return planPromptTags(s.r) + planFlags(s.r).map(f => `<span class="tag tag-rejected">${f}</span>`).join('')
+    + (a ? `<span class="tag tag-rejected plan-note" title="${esc(a)}">Access: ${esc(a)}</span>` : '');
 }
 const planName = s => s.kind === 'd' ? [s.r.clients?.first_name, s.r.clients?.last_name].filter(Boolean).join(' ') : (s.p.donor_name || '');
 function planTown(s) {
@@ -2828,9 +2833,9 @@ function renderPlanner() {
         <ol class="plan-stops" id="plan-stops" onscroll="planMoreCue()">${route.order.map(i => { const s = van.find(x => planIdx(x.key) === i); return `
           <li>${s.date === planDay
               ? `<button class="plan-x" onclick="unbookPlan('${s.key}')" title="Unbook" aria-label="Unbook ${planRef(s)}">${ICONS.close}</button>`
-              : `<button class="plan-x" onclick="togglePlan('${s.key}')" title="Remove from van" aria-label="Remove ${planRef(s)} from the van">${ICONS.close}</button>`}<b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted">${esc(planTown(s))}</span>${isBigOrder(s)
-            ? ` <span class="plan-big" title="${bigTitle}">Big order</span>` : ''}
+              : `<button class="plan-x" onclick="togglePlan('${s.key}')" title="Remove from van" aria-label="Remove ${planRef(s)} from the van">${ICONS.close}</button>`}<div class="plan-stop-head" title="${esc(planName(s) + ', ' + planTown(s))}"><b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted">${esc(planTown(s))}</span></div>
             <div class="plan-stop-actions">
+            ${isBigOrder(s) ? `<span class="plan-big" title="${bigTitle}">Big order</span>` : ''}
             ${planTags(s)}
             ${planAdded.has(s.key) ? '<span class="tag tag-wishlist">not booked</span>' : ''}
             ${planItemsBtn(s)}
