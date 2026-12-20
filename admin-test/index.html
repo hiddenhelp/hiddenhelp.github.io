@@ -880,6 +880,7 @@ a { color: inherit; text-decoration: none; }
 .rp-spell .mapped { color: var(--text3); font-size: 11px; }
 .vol-view-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; max-width: 900px; }
 .vol-view-header h2 { font-size: 18px; font-weight: 600; flex: 1; }
+.vol-roles { margin: -4px 0 12px; }
 .vol-table-wrap { max-width: 900px; overflow-x: auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
 .vol-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .vol-table th {
@@ -1260,6 +1261,7 @@ let currentView   = 'referrals';  // 'referrals' | 'volunteers' | 'availability'
 let allVolunteers = [];
 let editingVolId  = null;         // volunteer id | 'new' | null
 let volFilter     = 'active';     // 'active' | 'all'
+let volRole       = '';           // '' | 'can_drive' | 'can_gather' | 'can_pat_test'
 
 // ── Icons (monoline SVG, inherit button text colour) ────────
 const ICONS = {
@@ -2138,7 +2140,9 @@ function dbsStatus(v) {
 
 function renderVolunteers() {
   const el = document.getElementById('volunteers-view');
-  const shown = allVolunteers.filter(v => volFilter === 'all' || v.active);
+  const inStatus = allVolunteers.filter(v => volFilter === 'all' || v.active);
+  const shown = inStatus.filter(v => !volRole || v[volRole]);
+  const rolePill = (role, label) => `<button class="pill${volRole === role ? ' active' : ''}" onclick="volRole='${role}';editingVolId=null;renderVolunteers()">${label} (${inStatus.filter(v => !role || v[role]).length})</button>`;
   const flag = on => on ? '<span class="vol-flag">✓</span>' : '<span class="vol-flag-off">—</span>';
 
   const rows = shown.map(v => editingVolId === v.id
@@ -2161,12 +2165,13 @@ function renderVolunteers() {
       <button class="pill${volFilter === 'all' ? ' active' : ''}" onclick="setVolFilter('all')">All (${allVolunteers.length})</button>
       <button class="btn" onclick="editingVolId='new';renderVolunteers()">+ Add volunteer</button>
     </div>
+    <div class="filter-row vol-roles">${rolePill('', 'All roles')}${rolePill('can_drive', 'Drivers')}${rolePill('can_gather', 'Gatherers')}${rolePill('can_pat_test', 'PAT testers')}</div>
     <div class="vol-table-wrap">
       <table class="vol-table">
         <thead><tr><th>Name</th><th>Phone</th><th>Driver</th><th>Gatherer</th><th>PAT tester</th><th>DBS Number</th><th>Telegram</th><th>Notes</th></tr></thead>
         <tbody>
           ${editingVolId === 'new' ? `<tr>${volEditForm({})}</tr>` : ''}
-          ${rows || `<tr><td colspan="8" style="color:var(--text3);text-align:center;padding:24px">No volunteers</td></tr>`}
+          ${rows || `<tr><td colspan="8" style="color:var(--text3);text-align:center;padding:24px">${volRole ? 'No volunteers with this role' : 'No volunteers'}</td></tr>`}
         </tbody>
       </table>
     </div>`;
