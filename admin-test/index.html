@@ -940,6 +940,13 @@ a { color: inherit; text-decoration: none; }
 .plan-stops .tag { white-space: nowrap; }
 .tag.plan-note { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; box-sizing: border-box; }
 .plan-remove:hover { color: var(--red); border-color: var(--red); }
+/* A van stop's remove is a bare × at the row's right end, the basket/chip convention: a worded
+   button wrapped onto its own line beside the tags (20 Dec 2026). The tooltip says Remove or Unbook. */
+.plan-stops li { position: relative; padding-right: 26px; }
+.plan-x { position: absolute; top: -1px; right: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: none; border-radius: var(--radius-sm); background: none; color: var(--text3); cursor: pointer; }
+.plan-x:hover, .plan-x:focus-visible { color: var(--red); background: var(--bg2); }
+.plan-x svg { width: 14px; height: 14px; }
 .plan-book { align-self: flex-start; }
 .plan-list { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .plan-list-head { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; padding: 10px 12px; border-bottom: 1px solid var(--border); }
@@ -2819,15 +2826,14 @@ function renderPlanner() {
       </div>
       ${van.length ? `
         <ol class="plan-stops" id="plan-stops" onscroll="planMoreCue()">${route.order.map(i => { const s = van.find(x => planIdx(x.key) === i); return `
-          <li><b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted">${esc(planTown(s))}</span>${isBigOrder(s)
+          <li>${s.date === planDay
+              ? `<button class="plan-x" onclick="unbookPlan('${s.key}')" title="Unbook" aria-label="Unbook ${planRef(s)}">${ICONS.close}</button>`
+              : `<button class="plan-x" onclick="togglePlan('${s.key}')" title="Remove from van" aria-label="Remove ${planRef(s)} from the van">${ICONS.close}</button>`}<b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted">${esc(planTown(s))}</span>${isBigOrder(s)
             ? ` <span class="plan-big" title="${bigTitle}">Big order</span>` : ''}
             <div class="plan-stop-actions">
             ${planTags(s)}
             ${planAdded.has(s.key) ? '<span class="tag tag-wishlist">not booked</span>' : ''}
             ${planItemsBtn(s)}
-            ${s.date === planDay
-              ? `<button class="plan-items-btn plan-remove" onclick="unbookPlan('${s.key}')" aria-label="Unbook ${planRef(s)}">${ICONS.close}<span>Unbook</span></button>`
-              : `<button class="plan-items-btn plan-remove" onclick="togglePlan('${s.key}')" aria-label="Remove ${planRef(s)} from the van">${ICONS.close}<span>Remove</span></button>`}
             </div>
             ${planOpen.has(s.key) ? planItemsHtml(s) : ''}</li>`; }).join('')}
         </ol>
