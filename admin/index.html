@@ -4737,8 +4737,31 @@ async function wlUndo(referralId, correctionId) {
   await wlCorrect(referralId, inv);
 }
 
+// Each new or changed line of the Admin notes card is dated "(23 Dec) " when saved (asked
+// 20 Dec 2026). One text box, so "new" means a line not in the saved note; a line already
+// dated keeps its date. ponytail: line-based, so editing the middle of an old line re-dates it.
+const NOTE_DATED = /^\(\d{1,2} [A-Z][a-z]{2}\) /;
+function datedNotes(before, after, now = new Date()) {
+  const day = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+  const old = new Set(String(before || '').split('\n').map(l => l.trim()));
+  return String(after || '').split('\n').map(l => {
+    const t = l.trim();
+    if (!t || old.has(t)) return l;
+    // Typed on the end of an existing line: date only the added words, the
+    // punctuation that ends the old part staying with it ("Old. (23 Dec) Called her").
+    const was = [...old].filter(o => o && t.startsWith(o)).sort((x, y) => y.length - x.length)[0];
+    if (was) {
+      const [, punct, rest] = t.slice(was.length).match(/^([\s.,;:!?-]*)([\s\S]*)$/);
+      return rest ? `${was}${punct.trim()} (${day}) ${rest}` : t;
+    }
+    return NOTE_DATED.test(t) ? l : `(${day}) ${t}`;
+  }).join('\n');
+}
+
 async function saveNotes(referralId) {
-  const text = document.getElementById('notes-area')?.value || '';
+  const area = document.getElementById('notes-area');
+  const text = datedNotes(allReferrals.find(x => x.id === referralId)?.notes, area?.value || '');
+  if (area) area.value = text;
   const btn  = document.getElementById('notes-save-btn');
   const { error } = await db.from('referrals').update({ notes: text }).eq('id', referralId);
   if (error) {
