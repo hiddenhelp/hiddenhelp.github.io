@@ -3868,7 +3868,7 @@ function renderDetail(r) {
 
       <div class="card">
         <div class="card-title">Admin notes</div>
-        <textarea id="notes-area" class="notes-area" placeholder="Add a note…" oninput="notesInput(this, ${r.id})">${esc(r.notes || '')}</textarea>
+        <textarea id="notes-area" class="notes-area" placeholder="Add a note…" oninput="notesInput(this, ${r.id}, event)">${esc(r.notes || '')}</textarea>
         <button id="notes-save-btn" class="notes-save" onclick="saveNotes(${r.id})">Save note</button>
       </div>
 
@@ -4740,19 +4740,23 @@ async function wlUndo(referralId, correctionId) {
 // Each new or changed line of the Admin notes card is dated "(23 Dec) " when saved (asked
 // 20 Dec 2026). One text box, so "new" means a line not in the saved note; a line already
 // dated keeps its date. ponytail: line-based, so editing the middle of an old line re-dates it.
-const NOTE_DATED = /^\(\d{1,2} [A-Z][a-z]{2}\) /;
-function datedNotes(before, after, now = new Date()) {
+const NOTE_DATED = /^\(\d{1,2} [A-Z][a-z]{2}\)(\s|$)/, NOTE_DATE_ONLY = /^\(\d{1,2} [A-Z][a-z]{2}\)$/;
+// saving: a date left with nothing after it (the words were deleted) goes too.
+function datedNotes(before, after, now = new Date(), saving = false) {
   const day = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
   const old = new Set(String(before || '').split('\n').map(l => l.trim()));
   return String(after || '').split('\n').map(l => {
     const t = l.trim();
     if (!t || old.has(t)) return l;
+    if (saving && NOTE_DATE_ONLY.test(t)) return '';
     // Typed on the end of an existing line: date only the added words, the
     // punctuation that ends the old part staying with it ("Old. (23 Dec) Called her").
     const was = [...old].filter(o => o && t.startsWith(o)).sort((x, y) => y.length - x.length)[0];
     if (was) {
       const [, punct, rest] = t.slice(was.length).match(/^([\s.,;:!?-]*)([\s\S]*)$/);
-      return rest && !NOTE_DATED.test(rest) ? `${was}${punct.trim()} (${day}) ${rest}` : l;
+      if (saving && NOTE_DATE_ONLY.test(rest)) return was;
+      // A line already carrying today's date needs no second one.
+      return rest && !NOTE_DATED.test(rest) && !was.includes(`(${day})`) ? `${was}${punct.trim()} (${day}) ${rest}` : l;
     }
     return NOTE_DATED.test(t) ? l : `(${day}) ${t}`;
   }).join('\n');
@@ -4760,7 +4764,9 @@ function datedNotes(before, after, now = new Date()) {
 
 // Dated as it is typed, not only on save (asked 20 Dec 2026): the date goes in at the
 // first character of a new line, and the caret moves on by what was put in before it.
-function notesInput(el, referralId) {
+// Typing only: deleting never dates, or backspacing to the date put a second one in (20 Dec 2026).
+function notesInput(el, referralId, ev) {
+  if (ev && !String(ev.inputType || '').startsWith('insert')) return;
   const was = el.value, at = el.selectionStart;
   const now = datedNotes(allReferrals.find(x => x.id === referralId)?.notes, was);
   if (now === was) return;
@@ -4773,7 +4779,7 @@ function notesInput(el, referralId) {
 
 async function saveNotes(referralId) {
   const area = document.getElementById('notes-area');
-  const text = datedNotes(allReferrals.find(x => x.id === referralId)?.notes, area?.value || '');
+  const text = datedNotes(allReferrals.find(x => x.id === referralId)?.notes, area?.value || '', new Date(), true).replace(/\n+$/, '');
   if (area) area.value = text;
   const btn  = document.getElementById('notes-save-btn');
   const { error } = await db.from('referrals').update({ notes: text }).eq('id', referralId);
