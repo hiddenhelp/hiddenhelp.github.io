@@ -2079,7 +2079,7 @@ function setVolFilter(f) {
 function volEditForm(v) {
   const isNew = !v.id;
   const dbsOpt = (val, label) => `<option value="${val}"${(v.dbs_check || '') === val ? ' selected' : ''}>${label}</option>`;
-  return `<td colspan="7" class="vol-edit-form" onclick="event.stopPropagation()">
+  return `<td colspan="8" class="vol-edit-form" onclick="event.stopPropagation()">
     <div class="vol-edit-grid">
       <div class="vol-field"><label>Name</label><input class="vol-input" id="vf-name" value="${esc(v.name || '')}"></div>
       <div class="vol-field"><label>Phone</label><input class="vol-input" id="vf-phone" value="${esc(v.phone || '')}"></div>
@@ -2092,6 +2092,7 @@ function volEditForm(v) {
       <div class="vol-checks">
         <label><input type="checkbox" id="vf-drive" ${v.can_drive ? 'checked' : ''} onchange="volDbsShow()"> Driver</label>
         <label><input type="checkbox" id="vf-gather" ${v.can_gather ? 'checked' : ''}> Gatherer</label>
+        <label><input type="checkbox" id="vf-pat" ${v.can_pat_test ? 'checked' : ''}> PAT tester</label>
         <label><input type="checkbox" id="vf-active" ${v.active !== false ? 'checked' : ''}> Active</label>
       </div>
       <div class="vol-field" id="vf-dbs-wrap" ${v.can_drive ? '' : 'style="display:none"'}>
@@ -2147,6 +2148,7 @@ function renderVolunteers() {
         <td style="white-space:nowrap">${fmtPhone(v.phone)}${phoneWarn(v.phone)}</td>
         <td>${flag(v.can_drive)}</td>
         <td>${flag(v.can_gather)}</td>
+        <td>${flag(v.can_pat_test)}</td>
         <td style="white-space:nowrap">${(st => st.text ? `<span class="dbs-${st.level || 'ok'}">${st.level === 'warn' ? ICONS.warn : ''}${esc(st.text)}</span>` : '')(dbsStatus(v))}</td>
         <td>${v.telegram_user_id ? `<span class="vol-flag">✓</span> ${esc(v.telegram_username ? '@' + v.telegram_username.replace(/^@/, '') : '')}` : '<span class="vol-flag-off">Not linked</span>'}</td>
         <td style="color:var(--text2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.notes || '')}</td>
@@ -2161,10 +2163,10 @@ function renderVolunteers() {
     </div>
     <div class="vol-table-wrap">
       <table class="vol-table">
-        <thead><tr><th>Name</th><th>Phone</th><th>Driver</th><th>Gatherer</th><th>DBS Number</th><th>Telegram</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Name</th><th>Phone</th><th>Driver</th><th>Gatherer</th><th>PAT tester</th><th>DBS Number</th><th>Telegram</th><th>Notes</th></tr></thead>
         <tbody>
           ${editingVolId === 'new' ? `<tr>${volEditForm({})}</tr>` : ''}
-          ${rows || `<tr><td colspan="7" style="color:var(--text3);text-align:center;padding:24px">No volunteers</td></tr>`}
+          ${rows || `<tr><td colspan="8" style="color:var(--text3);text-align:center;padding:24px">No volunteers</td></tr>`}
         </tbody>
       </table>
     </div>`;
@@ -3020,6 +3022,7 @@ async function saveVolunteerRecord(id) {
     nok_phone:        normalisePhone(document.getElementById('vf-nok-phone').value),
     can_drive:  document.getElementById('vf-drive').checked,
     can_gather: document.getElementById('vf-gather').checked,
+    can_pat_test: document.getElementById('vf-pat').checked,
     active:     document.getElementById('vf-active').checked,
   };
 
