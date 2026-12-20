@@ -956,7 +956,9 @@ a { color: inherit; text-decoration: none; }
 .plan-col-load { width: 104px; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
 .plan-col-wait { width: 72px; text-align: right; display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
 .plan-overdue { color: var(--amber); font-weight: 600; }
-.plan-col-actions { width: 200px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.plan-col-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-left: auto; }
+/* Items and Set date sit on the second line, beside the tags: on the first they took 200px from the name (20 Dec 2026). */
+.plan-row-foot { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; }
 .plan-big { color: var(--red); font-weight: 700; }
 .btn-link { font-size: 12px; color: var(--text3); text-decoration: underline; padding: 4px 2px; }
 .btn-link:hover { color: var(--text); }
@@ -992,7 +994,7 @@ a { color: inherit; text-decoration: none; }
   .plan-row-top { flex-wrap: wrap; }
   .plan-row-who { flex-basis: 100%; }
   .plan-row-nums { flex-wrap: wrap; white-space: normal; }
-  .plan-col-miles, .plan-col-load, .plan-col-actions { width: auto; }
+  .plan-col-miles, .plan-col-load, .plan-col-wait { width: auto; }
   .plan-col-load { flex-direction: row; gap: 6px; align-items: baseline; }
   .plan-list-head .plan-row-nums { display: none; }   /* rows carry their units on a phone */
 }
@@ -2870,7 +2872,6 @@ function renderPlanner() {
         <span class="plan-col-miles">${van.length ? 'Extra miles if added' : 'Round trip from base'}${approx}</span>
         <span class="plan-col-load">Load size</span>
         <span class="plan-col-wait">Waiting</span>
-        <span class="plan-col-actions"></span>
       </div>
     </div>
     ${rows.map(({ s, extra, big, fits, second, wait, overdue }) => `
@@ -2882,13 +2883,15 @@ function renderPlanner() {
             <span class="plan-col-miles">${van.length ? '+' : ''}${extra.toFixed(1)} mi</span>
             <span class="plan-col-load ${second ? 'plan-second' : ''}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${second ? ' · 2nd van' : ''}</span></span>
             <span class="plan-col-wait${overdue ? ' plan-overdue' : ''}"${overdue ? ` title="Waiting ${PLAN_OVERDUE_DAYS / 7} weeks or more: listed first"` : ''}>${overdue ? ICONS.warn : ''}${planWaitText(wait)}</span>
-            <span class="plan-col-actions">${planItemsBtn(s)}${planDateCell(s)}</span>
           </div>
         </div>
+        <div class="plan-row-foot">
         <div class="plan-row-tags">
           ${s.date ? `<span class="tag tag-booked">Booked ${fmtDay(s.date)}</span><button class="plan-items-btn plan-remove" onclick="event.stopPropagation(); unbookPlan('${s.key}')" aria-label="Unbook ${planRef(s)}">${ICONS.close}<span>Unbook</span></button>` : ''}
           ${s.kind === 'd' ? (s.r.gathered_at ? '<span class="tag tag-completed">Gathered</span>' : '<span class="tag tag-wishlist">Not gathered</span>') : ''}
           ${planTags(s)}
+        </div>
+        <span class="plan-col-actions">${planItemsBtn(s)}${planDateCell(s)}</span>
         </div>
         ${planOpen.has(s.key) ? planItemsHtml(s) : ''}
       </div>`).join('') || `<div class="plan-muted" style="padding:12px">${planQuery ? 'Nothing waiting matches the search.' : count('all') ? 'Nothing of this kind waiting.' : 'Every open delivery and pickup is in this van.'}</div>`}`;
