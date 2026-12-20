@@ -952,9 +952,11 @@ a { color: inherit; text-decoration: none; }
 .plan-row-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .plan-row-tags:empty { display: none; }
 .plan-row-nums { display: flex; gap: 10px; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.plan-col-miles { width: 96px; text-align: right; }
+.plan-col-miles { width: 80px; text-align: right; }
 .plan-col-load { width: 104px; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
-.plan-col-actions { width: 236px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.plan-col-wait { width: 72px; text-align: right; display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.plan-overdue { color: var(--amber); font-weight: 600; }
+.plan-col-actions { width: 200px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 .plan-big { color: var(--red); font-weight: 700; }
 .btn-link { font-size: 12px; color: var(--text3); text-decoration: underline; padding: 4px 2px; }
 .btn-link:hover { color: var(--text); }
@@ -2747,6 +2749,28 @@ async function bookPlan() {
   renderPlanner();
 }
 
+// Waiting time: whole days since the referral came in, or the pickup was
+// added (browser-local calendar days). A DELIVERY waiting PLAN_OVERDUE_DAYS
+// or more is overdue: it rises to the top of the list, oldest first, in
+// amber. Pickups show their wait but never count as overdue: it is the
+// client in crisis who is waiting, not the donor (ruled 20 Dec 2026).
+const PLAN_OVERDUE_DAYS = 21;
+function planWaitDays(s, today = new Date()) {
+  const at = (s.r || s.p).created_at;
+  if (!at) return null;
+  const d = new Date(at), from = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - from) / 86400000);
+}
+const planOverdue = (s, today) => s.kind === 'd' && planWaitDays(s, today) >= PLAN_OVERDUE_DAYS;
+const planWaitText = n => n == null ? '' : n === 0 ? 'today' : n === 1 ? '1 day' : `${n} days`;
+// The list's order: booked-elsewhere last; then what fits; then overdue
+// deliveries, oldest first; then what keeps to one van; then fewest extra miles.
+function planRank(a, b) {
+  return (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (b.overdue - a.overdue)
+    || (a.overdue && b.overdue ? b.wait - a.wait : 0)
+    || (a.second - b.second) || (a.extra - b.extra);
+}
+
 const planFree = names => names.length ? esc(names.join(', ')) : '<span class="plan-none">none recorded</span>';
 
 // "N more stops below" under the van's list, counting stops not fully in
@@ -2831,11 +2855,12 @@ function renderPlanner() {
     const big = isBigOrder(s);
     const fits = (big && !van.length) || !withIt.over;
     // Only worth saying when it is this stop that brings in the second van.
-    return { s, extra: withIt.miles - route.miles, big, fits, second: fits && route.vans === 1 && withIt.vans === 2 };
+    return { s, extra: withIt.miles - route.miles, big, fits, second: fits && route.vans === 1 && withIt.vans === 2,
+      wait: planWaitDays(s), overdue: planOverdue(s) };
   });
   planNoFit = new Set(rows.filter(x => !x.fits).map(x => x.s.key));
   rows = rows.filter(({ s }) => (planKind === 'all' || s.kind === planKind) && planHit(s))
-  .sort((a, b) => (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (a.second - b.second) || (a.extra - b.extra));
+  .sort(planRank);
 
   document.getElementById('plan-list').innerHTML = `
     <div class="filter-row plan-kinds">${kindPill('all', 'All')}${kindPill('d', 'Deliveries')}${kindPill('p', 'Pickups')}</div>
@@ -2844,10 +2869,11 @@ function renderPlanner() {
       <div class="plan-row-nums">
         <span class="plan-col-miles">${van.length ? 'Extra miles if added' : 'Round trip from base'}${approx}</span>
         <span class="plan-col-load">Load size</span>
+        <span class="plan-col-wait">Waiting</span>
         <span class="plan-col-actions"></span>
       </div>
     </div>
-    ${rows.map(({ s, extra, big, fits, second }) => `
+    ${rows.map(({ s, extra, big, fits, second, wait, overdue }) => `
       <div class="plan-row${fits ? '' : ' plan-nofit'}" id="plan-row-${s.key}" onclick="togglePlan('${s.key}')"${fits ? '' : ' title="Too much for two vans with what is already in the van: take something out first"'}
         onmouseenter="planHighlight('${s.key}', true)" onmouseleave="planHighlight('${s.key}', false)">
         <div class="plan-row-top">
@@ -2855,6 +2881,7 @@ function renderPlanner() {
           <div class="plan-row-nums">
             <span class="plan-col-miles">${van.length ? '+' : ''}${extra.toFixed(1)} mi</span>
             <span class="plan-col-load ${second ? 'plan-second' : ''}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${second ? ' · 2nd van' : ''}</span></span>
+            <span class="plan-col-wait${overdue ? ' plan-overdue' : ''}"${overdue ? ` title="Waiting ${PLAN_OVERDUE_DAYS / 7} weeks or more: listed first"` : ''}>${overdue ? ICONS.warn : ''}${planWaitText(wait)}</span>
             <span class="plan-col-actions">${planItemsBtn(s)}${planDateCell(s)}</span>
           </div>
         </div>
