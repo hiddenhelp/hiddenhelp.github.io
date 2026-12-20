@@ -1020,9 +1020,8 @@ a { color: inherit; text-decoration: none; }
 .vol-subhead { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-top: 6px; }
 .dbs-ok { color: var(--text2); }
 .dbs-off { color: var(--text3); }
-.dbs-warn, .dbs-bad { display: inline-flex; gap: 4px; align-items: center; }
+.dbs-warn { display: inline-flex; gap: 4px; align-items: center; }
 .dbs-warn { color: var(--amber); }
-.dbs-bad { color: var(--red); font-weight: 500; }
 body.mobile .volunteers-view { padding: 14px; }
 body.mobile .vol-edit-grid { grid-template-columns: 1fr; }
 
@@ -2073,8 +2072,8 @@ function volEditForm(v) {
           ${dbsOpt('', 'Not recorded')}${dbsOpt('yes', 'Yes')}${dbsOpt('no', 'No')}${dbsOpt('not_required', 'Not required')}
         </select>
       </div>
-      <div class="vol-field" id="vf-dbs-exp-wrap" ${v.can_drive && v.dbs_check === 'yes' ? '' : 'style="display:none"'}>
-        <label>DBS expiry date</label><input class="vol-input" type="date" id="vf-dbs-exp" value="${esc(v.dbs_expiry || '')}">
+      <div class="vol-field" id="vf-dbs-num-wrap" ${v.can_drive && v.dbs_check === 'yes' ? '' : 'style="display:none"'}>
+        <label>DBS number</label><input class="vol-input" type="text" id="vf-dbs-num" maxlength="30" value="${esc(v.dbs_number || '')}">
       </div>
       <div class="vol-subhead">Next of kin</div>
       <div class="vol-field"><label>Name</label><input class="vol-input" id="vf-nok-name" value="${esc(v.nok_name || '')}"></div>
@@ -2088,29 +2087,24 @@ function volEditForm(v) {
   </td>`;
 }
 
-// DBS applies to drivers only, and the expiry only to a "yes". Hidden fields
+// DBS applies to drivers only, and the number only to a "yes". Hidden fields
 // keep their values, so unticking Driver by mistake loses nothing.
 function volDbsShow() {
   const driver = document.getElementById('vf-drive').checked;
   document.getElementById('vf-dbs-wrap').style.display = driver ? '' : 'none';
-  document.getElementById('vf-dbs-exp-wrap').style.display =
+  document.getElementById('vf-dbs-num-wrap').style.display =
     driver && document.getElementById('vf-dbs').value === 'yes' ? '' : 'none';
 }
 
-// The table's DBS cell. Flags an expired check, one due within 60 days, a
-// "No", and a "Yes" with no expiry date. Pure, so test_dashboard.js pins it.
-function dbsStatus(v, today = new Date()) {
+// The table's DBS cell. Flags a "No", and a "Yes" with no DBS number.
+// Pure, so test_dashboard.js pins it.
+function dbsStatus(v) {
   if (!v.can_drive) return { text: '', level: '' };
   if (v.dbs_check === 'not_required') return { text: 'Not required', level: '' };
   if (v.dbs_check === 'no')  return { text: 'No', level: 'warn' };
   if (v.dbs_check !== 'yes') return { text: 'Not recorded', level: 'off' };
-  if (!v.dbs_expiry)         return { text: 'Yes, no expiry date', level: 'warn' };
-  const exp = parseYmd(v.dbs_expiry);
-  const days = Math.round((exp - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-  const when = `${exp.getDate()} ${MONTH_NAMES[exp.getMonth()]} ${exp.getFullYear()}`;
-  if (days < 0)   return { text: `Expired ${when}`, level: 'bad' };
-  if (days <= 60) return { text: `Expires ${when}`, level: 'warn' };
-  return { text: `Yes, to ${when}`, level: '' };
+  if (!v.dbs_number)         return { text: 'Yes, no DBS number', level: 'warn' };
+  return { text: 'Yes', level: '' };
 }
 
 function renderVolunteers() {
@@ -2125,7 +2119,7 @@ function renderVolunteers() {
         <td style="white-space:nowrap">${fmtPhone(v.phone)}${phoneWarn(v.phone)}</td>
         <td>${flag(v.can_drive)}</td>
         <td>${flag(v.can_gather)}</td>
-        <td style="white-space:nowrap">${(st => st.text ? `<span class="dbs-${st.level || 'ok'}">${st.level === 'bad' || st.level === 'warn' ? ICONS.warn : ''}${esc(st.text)}</span>` : '')(dbsStatus(v))}</td>
+        <td style="white-space:nowrap">${(st => st.text ? `<span class="dbs-${st.level || 'ok'}">${st.level === 'warn' ? ICONS.warn : ''}${esc(st.text)}</span>` : '')(dbsStatus(v))}</td>
         <td>${v.telegram_user_id ? `<span class="vol-flag">✓</span> ${esc(v.telegram_username ? '@' + v.telegram_username.replace(/^@/, '') : '')}` : '<span class="vol-flag-off">Not linked</span>'}</td>
         <td style="color:var(--text2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.notes || '')}</td>
       </tr>`).join('');
@@ -2937,7 +2931,7 @@ async function saveVolunteerRecord(id) {
     telegram_username: document.getElementById('vf-tguser').value.trim().replace(/^@/, '') || null,
     notes: document.getElementById('vf-notes').value.trim() || null,
     dbs_check:  document.getElementById('vf-dbs').value || null,
-    dbs_expiry: (document.getElementById('vf-dbs').value === 'yes' && document.getElementById('vf-dbs-exp').value) || null,
+    dbs_number: (document.getElementById('vf-dbs').value === 'yes' && document.getElementById('vf-dbs-num').value.trim()) || null,
     nok_name:         document.getElementById('vf-nok-name').value.trim() || null,
     nok_relationship: document.getElementById('vf-nok-rel').value.trim() || null,
     nok_phone:        normalisePhone(document.getElementById('vf-nok-phone').value),
