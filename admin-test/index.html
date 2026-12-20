@@ -968,13 +968,13 @@ a { color: inherit; text-decoration: none; }
 .plan-alt { font-size: 11px; color: var(--text3); white-space: nowrap; }
 .plan-list-head .plan-row-nums { white-space: normal; line-height: 1.3; align-items: flex-end; }
 .plan-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
-.plan-nofit { opacity: .6; }
+.plan-nofit { opacity: .45; cursor: not-allowed; }
+.plan-nofit:hover { background: none; }
 .plan-items { flex-basis: 100%; cursor: default; display: flex; flex-direction: column; gap: 4px; padding: 6px 0 2px; font-size: 12px; line-height: 1.5; }
 .plan-items-head { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-top: 4px; }
 .plan-items-big { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .plan-items-btn { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--text2); padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .plan-items-btn.active { background: var(--bg2); }
-.plan-over { color: var(--red); }
 .plan-kinds { padding: 10px 12px 0; }
 .tag-booked { background: var(--blue-bg); color: var(--blue); }
 .plan-search, .pk-search { padding: 10px 12px 0; }
@@ -2353,6 +2353,7 @@ const HQ = [50.25854, -5.19544];   // hh_utils.py HQ_LAT / HQ_LON
 
 let planDay     = null;        // 'YYYY-MM-DD' being planned
 let planAdded   = new Set();   // stop keys put in the van, not yet booked
+let planNoFit   = new Set();   // waiting stops that would overfill both vans: greyed, cannot be added
 let planMatrix  = null;        // { key, ids: stop keys, m: miles[from][to], approx }, index 0 = HQ
 let planDrivers = { am: [], pm: [] };
 let planMap = null, planLayer = null;
@@ -2702,6 +2703,7 @@ async function planLoadDrivers() {
 }
 
 function togglePlan(key) {
+  if (planNoFit.has(key)) return;   // greyed out: it would overfill both vans (ruled 20 Dec 2026)
   const s = planStop(key);
   if (s.date === planDay) {
     if (confirm(`Unbook ${planRef(s)} from ${fmtDay(planDay)}?`)) setPlanDate(key, null);
@@ -2819,17 +2821,21 @@ function renderPlanner() {
   // full (Richard, 17 Oct 2026). Only the admin knows what was gathered, so
   // into an EMPTY van it is never greyed out. Once the van has something in
   // it, it greys out like anything else that would overfill BOTH vans at their fullest,
-  // in the best order it could go in. Every row stays clickable either way.
+  // in the best order it could go in. A greyed row cannot be added (ruled 20 Dec 2026,
+  // reversing "every row stays clickable"): take something out first. Items still opens.
   const waiting = stops.filter(s => !van.includes(s));
   const count = k => waiting.filter(s => k === 'all' || s.kind === k).length;
   const kindPill = (k, label) => `<button class="pill${planKind === k ? ' active' : ''}" onclick="setPlanKind('${k}')">${label} (${count(k)})</button>`;
-  const rows = waiting.filter(s => (planKind === 'all' || s.kind === planKind) && planHit(s)).map(s => {
+  let rows = waiting.map(s => {
     const withIt = vanRoute([...vanStops, planIdx(s.key)], m, delta, late);
     const big = isBigOrder(s);
     const fits = (big && !van.length) || !withIt.over;
     // Only worth saying when it is this stop that brings in the second van.
     return { s, extra: withIt.miles - route.miles, big, fits, second: fits && route.vans === 1 && withIt.vans === 2 };
-  }).sort((a, b) => (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (a.second - b.second) || (a.extra - b.extra));
+  });
+  planNoFit = new Set(rows.filter(x => !x.fits).map(x => x.s.key));
+  rows = rows.filter(({ s }) => (planKind === 'all' || s.kind === planKind) && planHit(s))
+  .sort((a, b) => (!!a.s.date - !!b.s.date) || (b.fits - a.fits) || (a.second - b.second) || (a.extra - b.extra));
 
   document.getElementById('plan-list').innerHTML = `
     <div class="filter-row plan-kinds">${kindPill('all', 'All')}${kindPill('d', 'Deliveries')}${kindPill('p', 'Pickups')}</div>
@@ -2842,13 +2848,13 @@ function renderPlanner() {
       </div>
     </div>
     ${rows.map(({ s, extra, big, fits, second }) => `
-      <div class="plan-row${fits ? '' : ' plan-nofit'}" id="plan-row-${s.key}" onclick="togglePlan('${s.key}')"
+      <div class="plan-row${fits ? '' : ' plan-nofit'}" id="plan-row-${s.key}" onclick="togglePlan('${s.key}')"${fits ? '' : ' title="Too much for two vans with what is already in the van: take something out first"'}
         onmouseenter="planHighlight('${s.key}', true)" onmouseleave="planHighlight('${s.key}', false)">
         <div class="plan-row-top">
           <div class="plan-row-who"><b>${planRefLink(s)}</b> ${esc(planName(s))} <span class="plan-muted" style="white-space:nowrap">${esc(planTown(s))}</span></div>
           <div class="plan-row-nums">
             <span class="plan-col-miles">${van.length ? '+' : ''}${extra.toFixed(1)} mi</span>
-            <span class="plan-col-load ${fits ? second ? 'plan-second' : '' : 'plan-over'}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${fits ? second ? ' · 2nd van' : '' : ' · too much for two vans with this load'}</span></span>
+            <span class="plan-col-load ${second ? 'plan-second' : ''}"><span class="${big ? 'plan-big' : ''}"${big ? ` title="${bigTitle}"` : ''}>${planPtsText(s)}${second ? ' · 2nd van' : ''}</span></span>
             <span class="plan-col-actions">${planItemsBtn(s)}${planDateCell(s)}</span>
           </div>
         </div>
@@ -2907,7 +2913,7 @@ function renderPlanMap(stops, van, route) {
   for (const s of stops) {
     const inVan = van.includes(s);
     if (!inVan && ((planKind !== 'all' && s.kind !== planKind) || !planHit(s))) continue;   // the map matches the list
-    const tip = `${planRef(s)} ${esc(planTown(s).split(', ').pop() || '')} · ${planPtsText(s)}`;
+    const tip = `${planRef(s)} ${esc(planTown(s).split(', ').pop() || '')} · ${planPtsText(s)}${planNoFit.has(s.key) ? ' · too much for two vans' : ''}`;
     let m, style;
     if (s.kind === 'p') {
       style = { col: inVan ? colour('--blue') : colour('--purple'), size: inVan ? 16 : 12 };
