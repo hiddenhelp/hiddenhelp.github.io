@@ -876,6 +876,18 @@ a { color: inherit; text-decoration: none; }
   .rp-bar-row { flex-wrap: wrap; gap: 2px 10px; padding: 4px 0; }
   .rp-bar-label { width: 100%; text-align: left; }
 }
+.rp-other summary { cursor: pointer; list-style: none; }
+.rp-other summary::-webkit-details-marker { display: none; }
+.rp-more { font-size: 12px; color: var(--accent); white-space: nowrap; }
+.rp-more::after { content: 'Show details'; }
+.rp-other[open] .rp-more::after { content: 'Hide details'; }
+.rp-other-list { margin: 4px 0 8px calc(34% + 10px); border-left: 2px solid var(--border); font-size: 13px; }
+.rp-other-list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 6px 10px; border: none; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.rp-other-list button:hover { background: var(--bg2); }
+.rp-other-list button span { overflow-wrap: anywhere; min-width: 0; }
+.rp-other-list small { color: var(--text3); font-size: 12px; white-space: nowrap; }
+.rp-other-none { padding: 6px 10px; color: var(--text3); font-size: 12px; }
+@media (max-width: 760px) { .rp-other-list { margin-left: 0; } }
 .rp-spell { margin-top: 12px; font-size: 13px; }
 .rp-spell summary { cursor: pointer; color: var(--accent); font-size: 12px; }
 .rp-spell input { width: 100%; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; }
@@ -1793,7 +1805,7 @@ async function pkRemove(pickedUp) {
 // Organisations are free text: grouped case-insensitively (as TextHygiene.gs
 // does on the sheet), then through organisation_aliases, which admin edits here.
 let orgAliases = new Map();      // orgKey -> name shown
-let rpFrom = '2026-01', rpTo = null, rpSpell = [], rpSpellOpen = false;
+let rpFrom = '2026-01', rpTo = null, rpSpell = [], rpSpellOpen = false, rpOtherOpen = false;
 
 function orgKey(s) {
   return String(s || '').trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
@@ -1854,7 +1866,13 @@ function reportData(refs, aliases, from, to) {
   for (const r of recv) for (const c of new Set(crisisNames(r))) crisisCount.set(c, (crisisCount.get(c) || 0) + 1);
   const crisis = [...crisisCount].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n);
 
-  return { months, household, completed, orgs, spellings, crisis, total: recv.length };
+  // The referrals behind the "Other" bar, newest first. "(please state)" was the old
+  // form option's own label, saved as if typed until 27 Dec 2026: no reason given.
+  const others = recv.filter(r => crisisNames(r).includes('Other'))
+    .map(r => ({ r, detail: String(r.crisis_other_detail || '').replace(/^\(please state\)\s*/i, '').trim() }))
+    .sort((a, b) => new Date(b.r.received_at || b.r.created_at) - new Date(a.r.received_at || a.r.created_at));
+
+  return { months, household, completed, orgs, spellings, crisis, others, total: recv.length };
 }
 
 // Vertical bars, one per month, stacked when there are two series. Every value
@@ -1887,13 +1905,26 @@ function rpColumns(rows, series) {
 }
 
 // Horizontal bars, longest first; the value reads "41.8% (780)" as on the sheet.
-function rpBars(rows, total) {
+// more: { label: html }, for a bar that opens to show what is behind it.
+function rpBars(rows, total, more = {}) {
   const max = Math.max(1, ...rows.map(r => r.n));
-  return rows.map(r => `<div class="rp-bar-row" title="${esc(r.label)}: ${r.n}">
+  return rows.map(r => { const m = more[r.label], tag = m ? 'summary' : 'div';
+    return `${m ? `<details class="rp-other"${rpOtherOpen ? ' open' : ''} ontoggle="rpOtherOpen=this.open">` : ''}<${tag} class="rp-bar-row" title="${esc(r.label)}: ${r.n}">
     <span class="rp-bar-label">${esc(r.label)}</span>
     <span class="rp-bar-track"><span class="rp-bar" style="width:${(r.n / max * 85).toFixed(1)}%"></span>
-      <span class="rp-bar-val">${total ? (r.n / total * 100).toFixed(1) : 0}% (${r.n})</span></span></div>`).join('')
+      <span class="rp-bar-val">${total ? (r.n / total * 100).toFixed(1) : 0}% (${r.n})</span>${m ? '<span class="rp-more"></span>' : ''}</span></${tag}>${m ? m + '</details>' : ''}`; }).join('')
     || '<div class="rp-sub">Nothing in this range.</div>';
+}
+
+function rpOtherHtml(others) {
+  const given = others.filter(o => o.detail), none = others.length - given.length;
+  return `<div class="rp-other-list">${given.map(({ r, detail }) =>
+    `<button onclick="rpOpenReferral(${r.id})"><span>${esc(detail)}</span><small>${r.referral_number != null ? '#' + esc(fmtRef(r.referral_number)) : 'No number yet'} · ${fmtDate(r.received_at || r.created_at)}</small></button>`).join('')}
+    ${none ? `<div class="rp-other-none">${none} with no details given</div>` : ''}</div>`;
+}
+function rpOpenReferral(id) {
+  setView('referrals');
+  selectReferral(allReferrals.find(r => r.id === id));
 }
 
 async function loadReports() {
@@ -1946,7 +1977,7 @@ function renderReports() {
           </table></div></details></div>
       <div class="card"><div class="card-title">Client situation</div>
         <div class="rp-sub">Share of referrals mentioning each situation. A referral can have more than one, so these add to more than 100%.</div>
-        ${rpBars(d.crisis, d.total)}</div>
+        ${rpBars(d.crisis, d.total, { Other: rpOtherHtml(d.others) })}</div>
       <div class="card"><div class="card-title">Where clients live</div>
         <div class="filter-row" style="margin-bottom:8px"><span class="pill-seg">${[['all', 'All'], ['completed', 'Completed'], ['cancelled', 'Cancelled']].map(([k, l]) =>
           `<button class="pill${rpMapKind === k ? ' active' : ''}" onclick="rpMapKind='${k}';renderReports()">${l}</button>`).join('')}</span>
@@ -2056,7 +2087,7 @@ function setView(view) {
   document.getElementById('reports-view').style.display = view === 'reports' ? 'block' : 'none';
   for (const v of ['referrals', 'volunteers', 'availability', 'planner', 'pickups', 'reports'])
     document.getElementById('nav-' + v).classList.toggle('active', v === view);
-  if (view === 'reports') loadReports();
+  if (view === 'reports') { rpOtherOpen = false; loadReports(); }   // the Other list starts hidden
   if (view === 'volunteers') { editingVolId = null; loadAllVolunteers(); }
   if (view === 'availability') loadAvailability();
   if (view === 'planner') openPlanner();
