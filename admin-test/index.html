@@ -289,11 +289,13 @@ a { color: inherit; text-decoration: none; }
 
 /* ── Referral list item ────────────────────────────────────── */
 .ref-item {
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 11px 14px 0;
   cursor: pointer;
   transition: background .1s;
 }
+/* In-flow, so the divider keeps to the row's padding: the width of the text, like .ms-row */
+.ref-item::after { content: ''; display: block; margin-top: 11px; border-bottom: 1px solid var(--border); }
+.ref-item:last-child::after { border-color: transparent; }
 .ref-item:hover { background: var(--bg); }
 .ref-item.selected {
   background: var(--accent-bg);
@@ -1088,7 +1090,8 @@ body.mobile .filter-row::-webkit-scrollbar { display: none; }
 body.mobile .pill { font-size: 13px; padding: 7px 13px; }
 
 /* List rows: larger touch targets */
-body.mobile .ref-item { padding: 14px 16px; }
+body.mobile .ref-item { padding: 14px 16px 0; }
+body.mobile .ref-item::after { margin-top: 14px; }
 body.mobile .ref-item.selected { padding-left: 13px; }
 body.mobile .ref-num, body.mobile .ref-name { font-size: 15px; }
 body.mobile .ref-town, body.mobile .ref-date { font-size: 12px; }
