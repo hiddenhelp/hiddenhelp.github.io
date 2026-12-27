@@ -2087,7 +2087,7 @@ function setView(view) {
   document.getElementById('reports-view').style.display = view === 'reports' ? 'block' : 'none';
   for (const v of ['referrals', 'volunteers', 'availability', 'planner', 'pickups', 'reports'])
     document.getElementById('nav-' + v).classList.toggle('active', v === view);
-  if (view === 'reports') loadReports();
+  if (view === 'reports') { rpOtherOpen = false; loadReports(); }   // the Other list starts hidden
   if (view === 'volunteers') { editingVolId = null; loadAllVolunteers(); }
   if (view === 'availability') loadAvailability();
   if (view === 'planner') openPlanner();
