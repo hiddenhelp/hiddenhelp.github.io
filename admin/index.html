@@ -13,6 +13,8 @@
 <style>
 /* ── Variables ─────────────────────────────────────────────── */
 :root {
+  --page:      #E9EDE4;   /* behind the cards; --bg is the tint inside them */
+  --header:    #24563E;
   --bg:        #F4F5F1;
   --bg2:       #EAECE5;
   --bg3:       #DFE2D9;
@@ -20,7 +22,7 @@
   --border:    #D6DACF;
   --text:      #181A17;
   --text2:     #535A51;
-  --text3:     #6B7367;
+  --text3:     #5A6256;   /* 5:1 or better on --page */
   --accent:        #2E6B4E;
   --accent-bg:     #E8EEEB;
   --accent-border: #A9CBB6;
@@ -35,19 +37,24 @@
   --red-bg:    #FDEAEA;
   --purple:    #5B3D8A;
   --purple-bg: #F0EAFE;
-  --radius:    8px;
+  --radius:    10px;
   --radius-sm: 5px;
-  --shadow:    0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --shadow:    0 1px 2px rgba(24,40,30,.08), 0 3px 10px rgba(24,40,30,.08);
   --font:      'Figtree', sans-serif;
   --sidebar-w: 380px;
 }
 
 /* ── Reset ─────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; font-family: var(--font); font-size: 14px; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+html, body { height: 100%; font-family: var(--font); font-size: 14px; background: var(--page); color: var(--text); -webkit-font-smoothing: antialiased; }
 button { font-family: var(--font); cursor: pointer; border: none; background: none; }
 input, textarea, select { font-family: var(--font); }
 a { color: inherit; text-decoration: none; }
+/* One focus ring for everything; white where it lands on the green header. */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app-header :focus-visible, .app-tab:focus-visible { outline-color: #fff; }
+.app-tab:focus-visible { outline-offset: -3px; }
+.app-tab.active:focus-visible { outline-color: var(--accent); }
 
 /* ── Login ─────────────────────────────────────────────────── */
 #login-screen {
@@ -55,7 +62,7 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg);
+  background: var(--page);
 }
 .login-card {
   background: var(--panel);
@@ -95,7 +102,6 @@ a { color: inherit; text-decoration: none; }
   font-size: 14px;
   background: var(--bg);
   color: var(--text);
-  outline: none;
   transition: border-color .15s;
 }
 .login-input:focus { border-color: var(--accent); }
@@ -129,8 +135,7 @@ a { color: inherit; text-decoration: none; }
 
 .app-header {
   height: 48px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  background: var(--header);
   display: flex;
   align-items: center;
   padding: 0 16px;
@@ -139,47 +144,42 @@ a { color: inherit; text-decoration: none; }
   z-index: 10;
 }
 .app-logo {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
-  color: var(--accent);
+  color: #fff;
   letter-spacing: -.2px;
   margin-right: auto;
 }
 .user-email {
   font-size: 12px;
-  color: var(--text3);
+  color: #D3E3D9;
 }
 .sign-out-btn {
   font-size: 12px;
-  color: var(--text2);
+  color: #fff;
   padding: 4px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255,255,255,.45);
   border-radius: var(--radius-sm);
-  background: var(--bg);
   transition: background .15s;
 }
-.sign-out-btn:hover { background: var(--bg2); }
+.sign-out-btn:hover { background: rgba(255,255,255,.12); }
 /* View tabs: the selected one joins the page below it. */
 .app-tabs {
   display: flex;
   gap: 2px;
-  padding: 6px 16px 0;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  padding: 2px 16px 0;
+  background: var(--header);
   flex-shrink: 0;
 }
 .app-tab {
   font-size: 13px;
-  color: var(--text2);
-  padding: 7px 14px;
-  border: 1px solid transparent;
-  border-bottom: none;
+  color: #D3E3D9;
+  padding: 8px 14px;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  margin-bottom: -1px;
   background: none;
 }
-.app-tab:hover { background: var(--bg2); }
-.app-tab.active { color: var(--accent); font-weight: 600; background: var(--bg); border-color: var(--border); }
+.app-tab:hover { background: rgba(255,255,255,.12); }
+.app-tab.active { color: var(--accent); font-weight: 600; background: var(--page); }
 @media (max-width: 600px) { .app-header { height: auto; min-height: 48px; padding: 8px 14px; flex-wrap: wrap; gap: 8px; } }
 
 .app-body {
@@ -214,7 +214,6 @@ a { color: inherit; text-decoration: none; }
   font-size: 13px;
   background: var(--bg);
   color: var(--text);
-  outline: none;
 }
 .search-input:focus { border-color: var(--accent); }
 /* author-styled search fields lose WebKit's clear button — put it back */
@@ -225,8 +224,8 @@ a { color: inherit; text-decoration: none; }
   flex-wrap: wrap;
 }
 .pill {
-  font-size: 11px;
-  padding: 3px 9px;
+  font-size: 12px;
+  padding: 5px 10px;
   border-radius: 99px;
   border: 1px solid var(--border);
   color: var(--text2);
@@ -236,27 +235,27 @@ a { color: inherit; text-decoration: none; }
   white-space: nowrap;
 }
 .pill.active {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
   font-weight: 500;
 }
 .pill-sep {
   margin: 0 3px;
   opacity: 0.4;
 }
-.filter-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); margin-bottom: -2px; }
+.filter-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); margin-bottom: -2px; }
 .closed-row { padding-left: 10px; border-left: 2px solid var(--border); }
 .closed-row[hidden] { display: none; }
 /* Type is one choice of three, so it reads as one control: joined segments. */
 .pill-seg { display: inline-flex; flex-shrink: 0; }
-.pill-seg .pill { border-radius: 0; margin-left: -1px; }
+.pill-seg .pill { border-radius: 0; margin-left: -1px; padding-left: 7px; padding-right: 7px; }   /* leaves room for the area list beside it */
 .pill-seg .pill:first-child { border-radius: 99px 0 0 99px; margin-left: 0; }
 .pill-seg .pill:last-child { border-radius: 0 99px 99px 0; }
 .pill-seg .pill.active { position: relative; }
 #town-filter {
-  font-size: 11px;
-  padding: 3px 6px;
+  font-size: 12px;
+  padding: 5px 6px;
   border-radius: 99px;
   border: 1px solid var(--border);
   color: var(--text2);
@@ -266,14 +265,13 @@ a { color: inherit; text-decoration: none; }
   max-width: 130px;
 }
 #town-filter.active {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
   font-weight: 500;
 }
 .pill-count {
-  font-size: 11px;
-  opacity: 0.6;
+  font-size: 12px;
   font-weight: 400;
 }
 .ref-list {
@@ -320,17 +318,17 @@ a { color: inherit; text-decoration: none; }
 /* Not yet numbered: admin allocates in the sheet and the ingest copies it over.
    Styled as a state rather than a blank so it reads as "waiting on you". */
 .ref-num.unnumbered { color: var(--text3); font-weight: 500; font-style: italic; }
-.ref-date { font-size: 11px; color: var(--text3); white-space: nowrap; justify-self: end; }
+.ref-date { font-size: 12px; color: var(--text3); white-space: nowrap; justify-self: end; }
 /* Name and post town share a line — deliveries get a town on the right,
    collections get nothing. The referrer organisation used to have a line of
    its own below; still searchable, just not worth the height. */
 .ref-name { font-size: 13px; color: var(--text);
             display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: baseline; }
 .ref-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ref-town { font-size: 11px; color: var(--text3); white-space: nowrap; }
+.ref-town { font-size: 12px; color: var(--text3); white-space: nowrap; }
 .tags { display: flex; gap: 4px; flex-wrap: wrap; }
 .tag {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 7px;
   border-radius: 99px;
@@ -355,7 +353,7 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--page);
 }
 .detail-empty {
   flex: 1;
@@ -375,15 +373,13 @@ a { color: inherit; text-decoration: none; }
   flex-shrink: 0;
 }
 .detail-header-left h2 {
-  font-size: 17px;
+  font-size: 21px;
   font-weight: 600;
-  letter-spacing: -.2px;
+  letter-spacing: -.3px;
   margin-bottom: 3px;
 }
 .detail-header-left p { font-size: 12px; color: var(--text2); }
 .detail-actions { display: flex; gap: 8px; flex-shrink: 0; }
-.btn-done { border-color: var(--green); color: var(--green); background: var(--green-bg); }
-.btn-done:hover { background: var(--green-bg); filter: brightness(.97); }
 .btn {
   font-size: 12px;
   font-weight: 500;
@@ -400,6 +396,11 @@ a { color: inherit; text-decoration: none; }
 }
 .btn svg { flex-shrink: 0; }
 .btn:hover { background: var(--bg2); }
+/* These follow .btn so that they win over it. One primary per screen: the likely next step. */
+.btn-done { border-color: var(--green); color: var(--green); background: var(--green-bg); }
+.btn-done:hover { background: var(--green-bg); filter: brightness(.97); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--header); }
 .btn-maps { background: var(--blue-bg); border-color: #B5CEFF; color: var(--blue); }
 .btn-maps:hover { background: #D8E8FF; }
 .detail-body {
@@ -419,18 +420,19 @@ a { color: inherit; text-decoration: none; }
 }
 .stat {
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow);
   border-radius: var(--radius);
   padding: 10px 14px;
 }
 .stat label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text3);
   display: block;
   margin-bottom: 3px;
   font-weight: 500;
 }
-.stat span { font-size: 14px; font-weight: 500; }
+.stat span { font-size: 16px; font-weight: 600; }
 .stat-completed { color: var(--green); }
 .stat-gathered  { color: var(--purple); }
 .stat-cancelled { color: var(--red); }
@@ -443,16 +445,15 @@ a { color: inherit; text-decoration: none; }
 .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
 .card {
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow);
   border-radius: var(--radius);
   padding: 14px 16px;
 }
 .card-title {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text3);
-  text-transform: uppercase;
-  letter-spacing: .07em;
+  color: var(--text);
   margin-bottom: 10px;
 }
 .card-title-row {
@@ -463,7 +464,7 @@ a { color: inherit; text-decoration: none; }
 .card-title-row .card-title { margin-bottom: 0; flex: 1; }
 .field { margin-bottom: 8px; }
 .field:last-child { margin-bottom: 0; }
-.field label { font-size: 11px; color: var(--text3); display: block; margin-bottom: 2px; font-weight: 500; }
+.field label { font-size: 12px; color: var(--text3); display: block; margin-bottom: 2px; font-weight: 500; }
 .field span, .field a { font-size: 13px; color: var(--text); }
 .field a { color: var(--blue); }
 .field a:hover { text-decoration: underline; }
@@ -476,11 +477,11 @@ a { color: inherit; text-decoration: none; }
   line-height: 1.6;
   margin-bottom: 10px;
 }
-.address-note { font-size: 11px; color: var(--text3); margin-top: 4px; }
+.address-note { font-size: 12px; color: var(--text3); margin-top: 4px; }
 .address-note svg { vertical-align: -3px; }
 /* Shown only on a partial match, where the card carries two addresses and
    neither is meaningful without knowing which is which. */
-.address-label { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: var(--text3); margin-bottom: 2px; }
+.address-label { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--text3); margin-bottom: 2px; }
 .address-given { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); color: var(--text2); }
 
 /* ── Milestones ────────────────────────────────────────────── */
@@ -497,7 +498,7 @@ a { color: inherit; text-decoration: none; }
 .ms-dot-next    { background: var(--amber); }
 .ms-dot-pending { background: var(--bg3); }
 .ms-label { font-size: 12px; color: var(--text2); flex: 1; }
-.ms-date  { font-size: 11px; color: var(--text3); }
+.ms-date  { font-size: 12px; color: var(--text3); }
 
 /* ── Wishlist items ────────────────────────────────────────── */
 .item-row {
@@ -510,9 +511,9 @@ a { color: inherit; text-decoration: none; }
 .item-row:last-child { border-bottom: none; }
 .item-qty  { font-size: 12px; font-weight: 600; color: var(--text3); min-width: 24px; }
 .item-name { font-size: 13px; flex: 1; }
-.item-cat  { font-size: 11px; font-weight: 500; padding: 2px 7px; border-radius: 99px; }
+.item-cat  { font-size: 12px; font-weight: 500; padding: 2px 7px; border-radius: 99px; }
 .item-qty-input { width: 46px; font-size: 12px; padding: 3px 5px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text); }
-.item-flag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text3); border: 1px solid var(--border); border-radius: 99px; padding: 1px 6px; margin-left: 7px; vertical-align: 1px; }
+.item-flag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text3); border: 1px solid var(--border); border-radius: 99px; padding: 1px 6px; margin-left: 7px; vertical-align: 1px; }
 .item-drop { background: none; border: none; cursor: pointer; color: var(--text3); padding: 2px 4px; line-height: 1; border-radius: 5px; display: inline-flex; }
 .item-drop:hover { color: var(--red); background: var(--bg); }
 .item-drop svg { width: 15px; height: 15px; }
@@ -522,11 +523,11 @@ a { color: inherit; text-decoration: none; }
 .item-add-hint { font-size: 12px; color: var(--muted); flex: 1 1 100%; }
 .item-add-cat  { font-size: 13px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
 .item-removed-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
-.item-removed-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text3); margin-bottom: 6px; }
+.item-removed-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text3); margin-bottom: 6px; }
 .item-removed { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 3px 0; color: var(--text3); }
 .item-removed > span:first-child { text-decoration: line-through; flex: 1; }
-.item-removed-by { font-size: 11px; white-space: nowrap; }
-.item-undo { background: none; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; padding: 2px 8px; cursor: pointer; color: var(--text2); }
+.item-removed-by { font-size: 12px; white-space: nowrap; }
+.item-undo { background: none; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; padding: 2px 8px; cursor: pointer; color: var(--text2); }
 .item-undo:hover { background: var(--bg); color: var(--text); }
 .triage-card { border-left: 3px solid var(--amber, #b46a12); }
 .triage-note { font-size: 13px; color: var(--text3); margin-bottom: 10px; }
@@ -540,7 +541,7 @@ a { color: inherit; text-decoration: none; }
 .dup-hit:hover { background: var(--bg); }
 .dup-hit-num { font-size: 12px; font-weight: 700; min-width: 52px; }
 .dup-hit-name { font-size: 13px; flex: 1; }
-.dup-hit-date { font-size: 11px; color: var(--text3); white-space: nowrap; }
+.dup-hit-date { font-size: 12px; color: var(--text3); white-space: nowrap; }
 .dup-none { font-size: 12px; color: var(--text3); padding: 8px 2px; }
 .dup-card { border-left: 3px solid var(--text3); }
 .dup-of { font-size: 13px; margin-bottom: 10px; }
@@ -577,7 +578,6 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg);
   resize: vertical;
   min-height: 72px;
-  outline: none;
   transition: border-color .15s;
 }
 .notes-area:focus { border-color: var(--accent); }
@@ -596,7 +596,7 @@ a { color: inherit; text-decoration: none; }
 /* The wishlist note sits above the item rows, so it needs the separation the
    Admin notes card gets for free from being its own card. */
 .wl-note { margin-bottom: 14px; }
-.wl-note-hint { margin-top: 6px; font-size: 11px; color: var(--text3); }
+.wl-note-hint { margin-top: 6px; font-size: 12px; color: var(--text3); }
 
 /* ── Referral number inline edit ───────────────────────────── */
 .btn-edit-refnum {
@@ -617,7 +617,7 @@ a { color: inherit; text-decoration: none; }
 
 /* ── Edit controls ─────────────────────────────────────────── */
 .btn-edit-card {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent);
   padding: 2px 9px;
   border: 1px solid var(--border);
@@ -651,12 +651,11 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
-  outline: none;
   font-family: var(--font);
 }
 .ms-dt-input:focus { border-color: var(--accent); }
 .btn-now {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 4px 9px;
   background: var(--bg2);
@@ -685,7 +684,6 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  outline: none;
 }
 .vol-select:focus { border-color: var(--accent); }
 
@@ -726,7 +724,6 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
-  outline: none;
   font-family: var(--font);
 }
 .pay-date-input:focus { border-color: var(--accent); }
@@ -734,16 +731,15 @@ a { color: inherit; text-decoration: none; }
 /* ── Actions card ──────────────────────────────────────────── */
 .action-card {
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow);
   border-radius: var(--radius);
   padding: 14px 16px;
 }
 .action-card-title {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text3);
-  text-transform: uppercase;
-  letter-spacing: .07em;
+  color: var(--text);
   margin-bottom: 10px;
 }
 .action-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -780,7 +776,6 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg);
   resize: none;
   height: 60px;
-  outline: none;
   margin-top: 8px;
   display: block;
 }
@@ -891,14 +886,14 @@ a { color: inherit; text-decoration: none; }
 .rp-spell { margin-top: 12px; font-size: 13px; }
 .rp-spell summary { cursor: pointer; color: var(--accent); font-size: 12px; }
 .rp-spell input { width: 100%; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; }
-.rp-spell .mapped { color: var(--text3); font-size: 11px; }
+.rp-spell .mapped { color: var(--text3); font-size: 12px; }
 .vol-view-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; max-width: 900px; }
-.vol-view-header h2 { font-size: 18px; font-weight: 600; flex: 1; }
+.vol-view-header h2 { font-size: 21px; font-weight: 600; flex: 1; }
 .vol-roles { margin: -4px 0 12px; }
-.vol-table-wrap { max-width: 900px; overflow-x: auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.vol-table-wrap { max-width: 900px; overflow-x: auto; background: var(--panel); border: 1px solid transparent; box-shadow: var(--shadow); border-radius: var(--radius); }
 .vol-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .vol-table th {
-  font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase;
+  font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase;
   letter-spacing: .07em; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -923,13 +918,13 @@ a { color: inherit; text-decoration: none; }
 .avail-cell:hover { border-color: var(--text3); }
 .avail-cell.on { background: var(--green); border-color: var(--green); }
 .avail-table tfoot td { border-top: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
-.avail-total-label { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; }
+.avail-total-label { font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; }
 .avail-week { font-size: 13px; color: var(--text2); white-space: nowrap; }
 .avail-header { flex-wrap: wrap; }
 .plan-grid { display: grid; grid-template-columns: 1fr minmax(300px, 420px); gap: 16px; align-items: start; max-width: 1200px; }
 .plan-side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; }
-.plan-map { height: 380px; border: 1px solid var(--border); border-radius: var(--radius); }
-.plan-panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.plan-map { height: 380px; box-shadow: var(--shadow); border-radius: var(--radius); }
+.plan-panel { background: var(--panel); border: 1px solid transparent; box-shadow: var(--shadow); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .plan-panel-head { font-weight: 600; font-size: 15px; }
 .plan-drivers, .plan-muted { font-size: 12px; color: var(--text3); }
 .plan-load { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
@@ -969,8 +964,8 @@ a { color: inherit; text-decoration: none; }
 .plan-x:hover, .plan-x:focus-visible { color: var(--red); background: var(--bg2); }
 .plan-x svg { width: 14px; height: 14px; }
 .plan-book { align-self: flex-start; }
-.plan-list { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.plan-list-head { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.plan-list { background: var(--panel); border: 1px solid transparent; box-shadow: var(--shadow); border-radius: var(--radius); overflow: hidden; }
+.plan-list-head { font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .plan-row { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 9px 12px 10px; cursor: pointer; font-size: 13px; }
 /* Dividers the width of the text, as in the referral list; the insets are the rows' side padding */
 .plan-row:not(:last-child)::after, .pk-row:not(:last-child)::after { content: ''; position: absolute; bottom: 0; left: 12px; right: 12px; border-bottom: 1px solid var(--border); }
@@ -996,16 +991,16 @@ a { color: inherit; text-decoration: none; }
 .wl-mark-sent { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text2); flex-wrap: wrap; }
 .wl-mark-sent input { font-size: 12px; padding: 3px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font-family: var(--font); }
 .plan-prompt { display: inline-flex; gap: 6px; align-items: center; }
-.plan-prompt button { font-size: 11px; font-weight: 600; color: inherit; text-decoration: underline; padding: 0; }
+.plan-prompt button { font-size: 12px; font-weight: 600; color: inherit; text-decoration: underline; padding: 0; }
 .item-pts { font-size: 12px; color: var(--text3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .plan-items .item-row { padding: 4px 0; }
-.plan-alt { font-size: 11px; color: var(--text3); white-space: nowrap; }
+.plan-alt { font-size: 12px; color: var(--text3); white-space: nowrap; }
 .plan-list-head .plan-row-nums { white-space: normal; line-height: 1.3; align-items: flex-end; }
 .plan-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
 .plan-nofit { opacity: .45; cursor: not-allowed; }
 .plan-nofit:hover { background: none; }
 .plan-items { flex-basis: 100%; cursor: default; display: flex; flex-direction: column; gap: 4px; padding: 6px 0 2px; font-size: 12px; line-height: 1.5; }
-.plan-items-head { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-top: 4px; }
+.plan-items-head { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-top: 4px; }
 .plan-items-big { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .plan-items-btn { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--text2); padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .plan-items-btn.active { background: var(--bg2); }
@@ -1037,10 +1032,10 @@ a { color: inherit; text-decoration: none; }
 .vol-flag-off { color: var(--text3); }
 .vol-edit-form { padding: 14px 12px; background: var(--bg); cursor: default; }
 .vol-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; max-width: 640px; margin-bottom: 10px; }
-.vol-field label { font-size: 11px; color: var(--text3); display: block; margin-bottom: 3px; font-weight: 500; }
+.vol-field label { font-size: 12px; color: var(--text3); display: block; margin-bottom: 3px; font-weight: 500; }
 .vol-input, .vol-textarea {
   width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-  font-size: 13px; background: var(--panel); color: var(--text); outline: none;
+  font-size: 13px; background: var(--panel); color: var(--text);
 }
 /* Safari draws a select 19px tall against a 30px input; pin both. */
 input.vol-input, select.vol-input { height: 30px; }
@@ -1048,7 +1043,7 @@ input.vol-input, select.vol-input { height: 30px; }
 .vol-textarea { resize: vertical; min-height: 52px; }
 .vol-checks { display: flex; gap: 18px; align-items: center; grid-column: 1 / -1; }
 .vol-checks label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text2); cursor: pointer; }
-.vol-hint { font-size: 11px; color: var(--text3); margin-top: 3px; }
+.vol-hint { font-size: 12px; color: var(--text3); margin-top: 3px; }
 /* The list as wide as the Referrals sidebar, items held to two lines, so a
    laptop screen shows the whole list rather than half of it (3 Nov 2026). */
 .pk-layout { display: grid; grid-template-columns: minmax(0, var(--sidebar-w)) minmax(0, 640px); gap: 16px; align-items: start; }
@@ -1066,7 +1061,7 @@ input.vol-input, select.vol-input { height: 30px; }
 .pk-preview a { color: var(--blue); text-decoration: underline; }
 .pk-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 @media (max-width: 800px) { .pk-layout { grid-template-columns: minmax(0, 1fr); } }
-.vol-subhead { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-top: 6px; }
+.vol-subhead { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-top: 6px; }
 .dbs-ok { color: var(--text2); }
 .dbs-off { color: var(--text3); }
 .dbs-warn { display: inline-flex; gap: 4px; align-items: center; }
@@ -1106,7 +1101,7 @@ body.mobile .filter-row {
   margin: 0 -14px; padding: 2px 14px;
 }
 body.mobile .filter-row::-webkit-scrollbar { display: none; }
-body.mobile .pill { font-size: 13px; padding: 7px 13px; }
+body.mobile .pill, body.mobile #town-filter { font-size: 13px; padding: 11px 14px; }
 
 /* List rows: larger touch targets */
 body.mobile .ref-item { padding: 14px 16px 0; }
@@ -1114,7 +1109,7 @@ body.mobile .ref-item::after { margin-top: 14px; }
 body.mobile .ref-item.selected { padding-left: 13px; }
 body.mobile .ref-num, body.mobile .ref-name { font-size: 15px; }
 body.mobile .ref-town, body.mobile .ref-date { font-size: 12px; }
-body.mobile .tag { font-size: 11px; padding: 3px 9px; }
+body.mobile .tag { font-size: 12px; padding: 3px 9px; }
 
 /* Detail: full-screen pane, shown only after a referral is opened */
 body.mobile .detail { position: absolute; inset: 0; z-index: 30; display: none; }
@@ -1139,7 +1134,6 @@ body.mobile .detail-body { padding: 14px 16px 40px; gap: 14px; }
 
 body.mobile .stat-row { grid-template-columns: 1fr 1fr; gap: 10px; }
 body.mobile .stat { padding: 12px 14px; }
-body.mobile .stat span { font-size: 15px; }
 body.mobile .two-col, body.mobile .three-col { grid-template-columns: 1fr; gap: 14px; }
 body.mobile .card { padding: 16px; }
 body.mobile .field span, body.mobile .field a { font-size: 14px; }
@@ -1587,7 +1581,7 @@ function renderPickups() {
     <div class="pk-layout">
       <div class="card pk-list">
         <div class="pk-list-head"><span style="flex:1">Active <span class="pk-sub">${allPickups.length} of ${PK_MAX}</span></span>
-          <button class="btn" onclick="pkNew()">New pickup</button></div>
+          <button class="btn${pkSel ? '' : ' btn-primary'}" onclick="pkNew()">New pickup</button></div>
         <div class="pk-search"><input class="search-input" type="search" placeholder="Search P-number, items, donor, address…" value="${esc(pkQuery)}" oninput="pkSearch(this.value)" onsearch="pkSearch(this.value)"></div>
         <div id="pk-rows">${pkRowsHtml()}</div>
       </div>
@@ -2204,7 +2198,7 @@ function renderVolunteers() {
       <h2>Volunteers</h2>
       <button class="pill${volFilter === 'active' ? ' active' : ''}" onclick="setVolFilter('active')">Active (${allVolunteers.filter(v => v.active).length})</button>
       <button class="pill${volFilter === 'all' ? ' active' : ''}" onclick="setVolFilter('all')">All (${allVolunteers.length})</button>
-      <button class="btn" onclick="editingVolId='new';renderVolunteers()">+ Add volunteer</button>
+      <button class="btn${editingVolId ? '' : ' btn-primary'}" onclick="editingVolId='new';renderVolunteers()">+ Add volunteer</button>
     </div>
     <div class="filter-row vol-roles">${rolePill('', 'All roles')}${rolePill('can_drive', 'Drivers')}${rolePill('can_gather', 'Gatherers')}${rolePill('can_pat_test', 'PAT testers')}</div>
     <div class="vol-table-wrap">
@@ -3668,12 +3662,12 @@ function renderDetail(r) {
         </div>
       ` : showConvertForm ? (r.fulfilment_type === 'collection' ? `
         <div style="font-size:12px;font-weight:500;color:var(--text2);margin-bottom:6px;">Convert to delivery</div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;font-weight:500;">Delivery address</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:500;">Delivery address</div>
         <textarea id="convert-address" class="cancel-reason-area" style="height:72px;" placeholder="Full delivery address…">${esc(client.address || '')}</textarea>
-        <div style="font-size:11px;color:var(--text3);margin-top:6px;">The address is geocoded on save — that is what gives it a map pin, drive miles and the map links.</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:6px;">The address is geocoded on save — that is what gives it a map pin, drive miles and the map links.</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
           <div>
-            <div style="font-size:11px;color:var(--text3);margin-bottom:4px;font-weight:500;">Payment recipient</div>
+            <div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:500;">Payment recipient</div>
             <select id="convert-pay-recipient" class="vol-select">
               <option value="">— none —</option>
               <option value="referrer">Referrer</option>
@@ -3681,7 +3675,7 @@ function renderDetail(r) {
             </select>
           </div>
           <div>
-            <div style="font-size:11px;color:var(--text3);margin-bottom:4px;font-weight:500;">Payment method</div>
+            <div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:500;">Payment method</div>
             <select id="convert-pay-method" class="vol-select">
               <option value="">— none —</option>
               <option value="link">Link</option>
@@ -3695,15 +3689,15 @@ function renderDetail(r) {
         </div>
       ` : `
         <div style="font-size:12px;font-weight:500;color:var(--text2);margin-bottom:6px;">Convert to collection</div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;font-weight:500;">Collection instructions</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:4px;font-weight:500;">Collection instructions</div>
         <textarea id="convert-instructions" class="cancel-reason-area" style="height:72px;" placeholder="Who is collecting, and when…">${esc(r.collection_instructions || '')}</textarea>
         ${r.payment_method ? `
         <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--text2);">
           <input type="checkbox" id="convert-clear-payment">
           Clear the ${esc(r.payment_method)} payment${r.payment_recipient ? ` to the ${esc(r.payment_recipient)}` : ''}
         </label>
-        <div style="font-size:11px;color:var(--text3);margin-top:4px;">Leave unticked if that money was taken — a collection can still carry a paid charge.</div>` : ''}
-        <div style="font-size:11px;color:var(--text3);margin-top:8px;">The address and its coordinates are kept, so converting back costs nothing.</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:4px;">Leave unticked if that money was taken — a collection can still carry a paid charge.</div>` : ''}
+        <div style="font-size:12px;color:var(--text3);margin-top:8px;">The address and its coordinates are kept, so converting back costs nothing.</div>
         <div class="edit-actions">
           <button class="btn-save-edit" id="convert-go" onclick="convertFulfilment(${r.id}, 'collection')">Confirm conversion</button>
           <button class="btn-cancel-edit" onclick="toggleConvertForm()">Back</button>
@@ -3742,7 +3736,7 @@ function renderDetail(r) {
         <p>${esc(ref.organisation || ref.name || '')}${ref.name && ref.organisation ? ' · ' + esc(ref.name) : ''} · referred ${fmtDate(r.received_at || r.created_at)}</p>
       </div>
       <div class="detail-actions">
-        ${!r.wishlist_submitted_at && !r.cancelled_at && r.referral_number != null ? `<button class="btn${r.wishlist_request_sent_at ? ' btn-done' : ''}" id="wishlist-link-btn" onclick="sendWishlistRequest()" title="${r.wishlist_request_sent_at ? 'Wishlist email sent ' + fmtDateTime(r.wishlist_request_sent_at) + ' — click to send again' : "Email the referrer the client's wishlist link"}">${r.wishlist_request_sent_at ? ICONS.check + `<span>Wishlist email sent ${fmtDate(r.wishlist_request_sent_at)}</span>` : ICONS.mail + '<span>Send wishlist email</span>'}</button>${wishlistMarkSentHtml(r)}` : ''}
+        ${!r.wishlist_submitted_at && !r.cancelled_at && r.referral_number != null ? `<button class="btn${r.wishlist_request_sent_at ? ' btn-done' : r.completed_at ? '' : ' btn-primary'}" id="wishlist-link-btn" onclick="sendWishlistRequest()" title="${r.wishlist_request_sent_at ? 'Wishlist email sent ' + fmtDateTime(r.wishlist_request_sent_at) + ' — click to send again' : "Email the referrer the client's wishlist link"}">${r.wishlist_request_sent_at ? ICONS.check + `<span>Wishlist email sent ${fmtDate(r.wishlist_request_sent_at)}</span>` : ICONS.mail + '<span>Send wishlist email</span>'}</button>${wishlistMarkSentHtml(r)}` : ''}
         <!-- Ruled 15 Sep 2026: an unnumbered referral is never postable, and the
              button should not appear at all rather than appear and refuse. The
              gate covers Email and PDF too, not just Telegram — all three resolve
@@ -3750,8 +3744,8 @@ function renderDetail(r) {
              matches nothing on a null and comes back "Referral not found"), and
              the email puts the number in its subject line. -->
         ${r.wishlist_submitted_at && r.referral_number != null ? `
-          <button class="btn${r.telegram_posted_at ? ' btn-done' : ''}" id="wl-tg-btn" onclick="postWishlistTelegram()" title="${r.telegram_posted_at ? 'Posted ' + fmtDateTime(r.telegram_posted_at) + ' — click to post again' : 'Post to Telegram'}">${r.telegram_posted_at ? ICONS.check + `<span>Posted ${fmtDate(r.telegram_posted_at)}</span>` : ICONS.send + '<span>Telegram</span>'}</button>
-          <button class="btn${r.email_sent_at || r.email_drafted_at ? ' btn-done' : ''}" id="wl-email-btn" onclick="emailReferralPdf()" title="${r.email_sent_at ? 'Emailed ' + fmtDateTime(r.email_sent_at) + ' — click to send again' : r.email_drafted_at ? 'Draft prepared ' + fmtDateTime(r.email_drafted_at) + ' — click to send' : 'Email the PDF to ' + REFERRAL_EMAIL_RECIPIENT}">${r.email_sent_at ? ICONS.check + `<span>Emailed ${fmtDate(r.email_sent_at)}</span>` : r.email_drafted_at ? ICONS.check + `<span>Drafted ${fmtDate(r.email_drafted_at)}</span>` : ICONS.mail + '<span>Email</span>'}</button>
+          <button class="btn${r.telegram_posted_at ? ' btn-done' : r.cancelled_at || r.completed_at ? '' : ' btn-primary'}" id="wl-tg-btn" onclick="postWishlistTelegram()" title="${r.telegram_posted_at ? 'Posted ' + fmtDateTime(r.telegram_posted_at) + ' — click to post again' : 'Post to Telegram'}">${r.telegram_posted_at ? ICONS.check + `<span>Posted ${fmtDate(r.telegram_posted_at)}</span>` : ICONS.send + '<span>Telegram</span>'}</button>
+          <button class="btn${r.email_sent_at || r.email_drafted_at ? ' btn-done' : r.telegram_posted_at && !r.cancelled_at && !r.completed_at ? ' btn-primary' : ''}" id="wl-email-btn" onclick="emailReferralPdf()" title="${r.email_sent_at ? 'Emailed ' + fmtDateTime(r.email_sent_at) + ' — click to send again' : r.email_drafted_at ? 'Draft prepared ' + fmtDateTime(r.email_drafted_at) + ' — click to send' : 'Email the PDF to ' + REFERRAL_EMAIL_RECIPIENT}">${r.email_sent_at ? ICONS.check + `<span>Emailed ${fmtDate(r.email_sent_at)}</span>` : r.email_drafted_at ? ICONS.check + `<span>Drafted ${fmtDate(r.email_drafted_at)}</span>` : ICONS.mail + '<span>Email</span>'}</button>
           <button class="btn" id="wl-pdf-btn" onclick="openWishlistPdf()">${ICONS.printer}<span>PDF</span></button>` : ''}
         <button class="btn" onclick="refreshSelected()">${ICONS.refresh}<span>Refresh</span></button>
       </div>
@@ -3764,7 +3758,7 @@ function renderDetail(r) {
         <div class="stat"><label>Type</label><span>${r.fulfilment_type.charAt(0).toUpperCase() + r.fulfilment_type.slice(1)}</span></div>
         <div class="stat"><label>Status</label><span class="stat-${statusKey(status)}">${statusLabel(status)}</span></div>
         ${householdStat('Adults', sumCounts(r.adults_by_sex), r.adults_count,
-            r.adults_by_sex ? ' <span style="font-size:11px;font-weight:400;color:var(--text3)">(' + (r.adults_by_sex.male ? r.adults_by_sex.male + 'M' : '') + (r.adults_by_sex.male && r.adults_by_sex.female ? '/' : '') + (r.adults_by_sex.female ? r.adults_by_sex.female + 'F' : '') + ')</span>' : '')}
+            r.adults_by_sex ? ' <span style="font-size:12px;font-weight:400;color:var(--text3)">(' + (r.adults_by_sex.male ? r.adults_by_sex.male + 'M' : '') + (r.adults_by_sex.male && r.adults_by_sex.female ? '/' : '') + (r.adults_by_sex.female ? r.adults_by_sex.female + 'F' : '') + ')</span>' : '')}
         ${householdStat('Children', sumCounts(r.child_ages), r.children_count, '')}
       </div>
 
