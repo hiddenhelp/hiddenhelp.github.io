@@ -199,13 +199,14 @@ a { color: inherit; text-decoration: none; }
   overflow: hidden;
 }
 .sidebar-top {
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
+  padding: 12px 12px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
   flex-shrink: 0;
 }
+/* Inset to the list rows' padding, so it matches the lines between them */
+.sidebar-top::after { content: ''; margin: 4px 2px 0; border-bottom: 1px solid var(--border); }
 .search-input {
   width: 100%;
   padding: 8px 12px;
@@ -241,9 +242,15 @@ a { color: inherit; text-decoration: none; }
   font-weight: 500;
 }
 .pill-sep {
-  margin: 0 3px;
+  margin: 0 2px;
   opacity: 0.4;
 }
+/* The stage pills are always two rows, split after Open: tight enough that
+   four-digit counts never push All onto a third (29 Dec 2026). */
+.pill[data-status] { padding-left: 7px; padding-right: 7px; }
+.row-break { flex-basis: 100%; }
+.filter-row:has(> .row-break) { row-gap: 2.5px; }   /* one gap either side of the break */
+body.mobile .row-break { display: none; }
 .filter-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); margin-bottom: -2px; }
 .closed-row { padding-left: 10px; border-left: 2px solid var(--border); }
 .closed-row[hidden] { display: none; }
@@ -1090,7 +1097,7 @@ body.mobile .sidebar {
   width: 100%; min-width: 100%; height: 100%; max-height: none;
   border-right: none; border-bottom: none;
 }
-body.mobile .sidebar-top { padding: 12px 14px; gap: 10px; }
+body.mobile .sidebar-top { padding: 12px 14px 0; gap: 10px; }
 body.mobile .search-input { padding: 11px 14px; }
 body.mobile #sort-btn { padding: 11px 14px !important; }
 
@@ -1101,7 +1108,7 @@ body.mobile .filter-row {
   margin: 0 -14px; padding: 2px 14px;
 }
 body.mobile .filter-row::-webkit-scrollbar { display: none; }
-body.mobile .pill, body.mobile #town-filter { font-size: 13px; padding: 11px 14px; }
+body.mobile .pill, body.mobile .pill[data-status], body.mobile #town-filter { font-size: 13px; padding: 11px 14px; }
 
 /* List rows: larger touch targets */
 body.mobile .ref-item { padding: 14px 16px 0; }
@@ -1197,6 +1204,7 @@ body.mobile .login-card { padding: 40px 26px; margin: 16px; }
           <button class="pill" data-status="untriaged" title="No number yet, and not marked a duplicate">Untriaged</button>
           <button class="pill" data-status="awaiting-wishlist">Awaiting wishlist</button>
           <button class="pill active" data-status="open" title="Wishlist in, not yet gathered, and not yet posted to Telegram">Open</button>
+          <span class="row-break"></span>
           <button class="pill" data-status="posted" title="Posted to Telegram and still open">Posted</button>
           <button class="pill" data-status="completed">Completed</button>
           <button class="pill" data-status="closed" title="Cancelled, rejected or duplicate">Closed</button>
